@@ -559,21 +559,28 @@ final class Command {
 	 * <run-id>
 	 * : Run ID.
 	 *
-	 * [--url=<key>]
-	 * : Only this URL key.
+	 * [--url-key=<key>]
+	 * : Only the results of this URL (see `wp axle-smoke-test urls list`). Default: every URL in the run. Not --url: WP-CLI keeps that flag to pick the site.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-smoke-test baseline accept 12
+	 *     wp axle-smoke-test baseline accept 12 --url-key=home
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Named arguments.
 	 */
 	public function baseline( $args, $assoc_args ): void {
 		if ( 'accept' !== ( $args[0] ?? '' ) ) {
-			\WP_CLI::error( 'Use: wp axle-smoke-test baseline accept <run-id> [--url=<key>]' );
+			\WP_CLI::error( 'Use: wp axle-smoke-test baseline accept <run-id> [--url-key=<key>]' );
 		}
-		$accepted = $this->runner->accept_baseline( (int) ( $args[1] ?? 0 ), sanitize_key( (string) ( $assoc_args['url'] ?? '' ) ) );
+		$url_key  = sanitize_key( (string) ( $assoc_args['url-key'] ?? '' ) );
+		$accepted = $this->runner->accept_baseline( (int) ( $args[1] ?? 0 ), $url_key );
 		if ( is_wp_error( $accepted ) ) {
 			\WP_CLI::error( $accepted->get_error_message() );
 		}
-		\WP_CLI::success( sprintf( 'Accepted %d results as the baseline.', $accepted ) );
+		$count = sprintf( 1 === $accepted ? '%d result' : '%d results', $accepted );
+		\WP_CLI::success( '' !== $url_key ? sprintf( 'Accepted %1$s of %2$s as the baseline.', $count, $url_key ) : sprintf( 'Accepted %s as the baseline, for every URL in the run.', $count ) );
 	}
 
 	/**

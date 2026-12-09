@@ -295,10 +295,12 @@ SITE=https://example.com WP_USER=admin WP_APP_PASSWORD="abcd efgh ijkl mnop qrst
 | `wp axle-smoke-test suggestions list\|add [<keys>]` | Suggested pages |
 | `wp axle-smoke-test coverage [status\|rescan] [--format=<f>]` | What the coverage check covers, or a new scan |
 | `wp axle-smoke-test role-checks status\|on [--role=<role>] [--pages=<a,b>]\|off` | Checks pages as a test user with a role |
-| `wp axle-smoke-test baseline accept <run-id> [--url=<key>]` | Accepts a baseline |
+| `wp axle-smoke-test baseline accept <run-id> [--url-key=<key>]` | Accepts a run as the baseline, or only the results of one URL |
 | `wp axle-smoke-test rollback <run-id> [--item=<plugin\|theme>] [--yes]` | Rolls back and runs again |
 | `wp axle-smoke-test backups list\|purge [--all]` | Backups |
 | `wp axle-smoke-test purge [--older-than=<days>]` | Deletes old runs and backups |
+
+`baseline accept --url-key` takes a key from `urls list`. It used to be called `--url`, and that never worked: WP-CLI keeps `--url` for itself to pick the site, which matters on multisite. The command never saw the value, so it accepted every URL in the run. Keep using `--url` to pick the site, and `--url-key` to accept one URL.
 
 A deploy pipeline:
 
