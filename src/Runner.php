@@ -129,7 +129,7 @@ class Runner implements Service {
 	}
 
 	/**
-	 * The settings.
+	 * The plugin's settings.
 	 *
 	 * @return Settings
 	 */

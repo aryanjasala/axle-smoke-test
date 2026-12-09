@@ -387,7 +387,7 @@ final class SettingsView {
 	}
 
 	/**
-	 * A checkbox row.
+	 * Prints a settings table row with one checkbox.
 	 *
 	 * @param string $key         Setting.
 	 * @param string $label       Label.
@@ -405,7 +405,7 @@ final class SettingsView {
 	}
 
 	/**
-	 * A number row.
+	 * Prints a settings table row with one number field.
 	 *
 	 * @param string $key         Setting.
 	 * @param string $label       Label.

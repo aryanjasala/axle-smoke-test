@@ -683,7 +683,7 @@ final class Command {
 	}
 
 	/**
-	 * Prints a run.
+	 * Prints one run and its results in the given format.
 	 *
 	 * @param array  $run    The run.
 	 * @param string $format table, json or yaml.

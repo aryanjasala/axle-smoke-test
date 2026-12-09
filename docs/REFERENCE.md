@@ -1,6 +1,6 @@
 # Reference
 
-## How a run works
+## Runs
 
 A run checks every key URL in up to three tiers, and says which tier found what.
 
@@ -14,7 +14,7 @@ A run's life: **queued** (60 seconds after the last change, so a batch of update
 
 The run names the change that started it: "WooCommerce 9.8.1 to 9.9.0", "Theme Twenty Twenty-Four to Twenty Twenty-Five", or the plugins whose version changed in a deploy.
 
-### What starts a run
+### Run triggers
 
 | Trigger | When |
 | --- | --- |

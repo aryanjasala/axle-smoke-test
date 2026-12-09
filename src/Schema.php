@@ -28,7 +28,7 @@ final class Schema implements Service {
 	public const SCHEDULE     = 'axle_smoke_test_5min';
 
 	/**
-	 * The runs table.
+	 * The runs table name, with the site's prefix.
 	 *
 	 * @return string
 	 */
@@ -38,7 +38,7 @@ final class Schema implements Service {
 	}
 
 	/**
-	 * The results table.
+	 * The results table name, with the site's prefix.
 	 *
 	 * @return string
 	 */
