@@ -188,7 +188,7 @@ class Runs {
 	}
 
 	/**
-	 * Adds a result.
+	 * Saves one result of a run.
 	 *
 	 * @param array $result Columns; arrays are stored as JSON.
 	 * @return int Result ID.

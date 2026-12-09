@@ -56,7 +56,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the Axle Smoke Test category the abilities belong to.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -82,7 +82,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the 14 abilities, from run-smoke-test to set-role-checks.
 	 */
 	public function register_abilities(): void {
 		$run = self::run_schema();
@@ -622,7 +622,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Lists runs.
+	 * Runs the list-runs ability.
 	 *
 	 * @param array|null $input verdict, limit.
 	 * @return array
@@ -665,7 +665,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Accepts a baseline.
+	 * Runs the accept-baseline ability.
 	 *
 	 * @param array|null $input id, url_key.
 	 * @return array|\WP_Error

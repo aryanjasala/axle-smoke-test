@@ -33,21 +33,21 @@ An update or a deploy breaks checkout, wp-admin or a page template, and the firs
 
 ## Features
 
-- **Runs by itself** after plugin, theme, core and translation updates (manual or automatic), plugin installs and activations, theme switches and deploys (a five-minute code fingerprint check). Also on demand, from WP-CLI with an exit code for pipelines, the REST API and abilities
-- **Server checks** of each key URL: expected status, fatal errors (core's own scrape check), PHP warnings, the critical error page, blank pages, missing scripts and stylesheets, a header, form or Add to cart button that went missing, your own must-contain rules, and text changes. wp-admin screens open as a signed-in admin with a single-use, 60-second login
-- **Browser checks** in a hidden frame of an admin's browser: JavaScript errors, failed files and images, and where the landmarks sit. Cron runs wait for the next admin page view
-- **Red, amber, green** against a baseline, with every error blamed on the plugin or theme it came from. Accept a run as the new baseline after a redesign
-- **Pages that are fine but empty**: each key URL learns a structure fingerprint (header, menu, footer, forms and where they post, Add to cart buttons, search and login forms, bucketed counts of links, images and buttons, the size of the text). A part that disappears turns the page red in plain words ("The page no longer has a form. It had 1."), big drops are amber, and each finding can be accepted on its own
-- **Coverage**: after the key URLs, a run also opens the newest page for every block type, shortcode and template your site uses, found by a background scan, so a gallery update that breaks only posts with a gallery is caught. The same error on many pages is one finding with the pages folded under it
-- **Page rules**: "must contain" and "must not contain" per URL, as text or a simple CSS selector, edited next to the URL. The browser also checks that a required element is visible
-- **Shops and multilingual sites**: WooCommerce shop, an in-stock product, cart, checkout and account pages come with rules for what they must render. WPML, Polylang and TranslatePress sites are offered each language's home page (and shop pages) with one click, never added silently
-- **Checks as a role**: open the dashboard, profile and WooCommerce account pages as a test user with the role you choose (editor, customer, any but administrator), to catch a page that breaks for them and not for admins. The user is made by the plugin, has no password and cannot sign in, and goes away when you switch it off or uninstall. View only
+- Runs by itself after plugin, theme, core and translation updates (manual or automatic), plugin installs and activations, theme switches and deploys (a five-minute code fingerprint check). Also on demand, from WP-CLI with an exit code for pipelines, the REST API and abilities
+- Server checks of each key URL: expected status, fatal errors (core's own scrape check), PHP warnings, the critical error page, blank pages, missing scripts and stylesheets, a header, form or Add to cart button that went missing, your own must-contain rules, and text changes. wp-admin screens open as a signed-in admin with a single-use, 60-second login
+- Browser checks in a hidden frame of an admin's browser: JavaScript errors, failed files and images, and where the landmarks sit. Cron runs wait for the next admin page view
+- Red, amber, green against a baseline, with every error blamed on the plugin or theme it came from. Accept a run as the new baseline after a redesign
+- Pages that are fine but empty: each key URL learns a structure fingerprint (header, menu, footer, forms and where they post, Add to cart buttons, search and login forms, bucketed counts of links, images and buttons, the size of the text). A part that disappears turns the page red in plain words ("The page no longer has a form. It had 1."), big drops are amber, and each finding can be accepted on its own
+- Coverage: after the key URLs, a run also opens the newest page for every block type, shortcode and template your site uses, found by a background scan, so a gallery update that breaks only posts with a gallery is caught. The same error on many pages is one finding with the pages folded under it
+- Page rules: "must contain" and "must not contain" per URL, as text or a simple CSS selector, edited next to the URL. The browser also checks that a required element is visible
+- Shops and multilingual sites: WooCommerce shop, an in-stock product, cart, checkout and account pages come with rules for what they must render. WPML, Polylang and TranslatePress sites are offered each language's home page (and shop pages) with one click, never added silently
+- Checks as a role: open the dashboard, profile and WooCommerce account pages as a test user with the role you choose (editor, customer, any but administrator), to catch a page that breaks for them and not for admins. The user is made by the plugin, has no password and cannot sign in, and goes away when you switch it off or uninstall. View only
 - **Key URLs** picked from the site (home, latest post and page, a category, search, a 404, feed, REST API, login, dashboard, Plugins screen, WooCommerce pages) plus your own, each with its expected status
-- **Rollback**: every plugin and theme is zipped before its update. One click (or WP-CLI, or auto rollback, off by default) puts it back, clears OPcache and checks again. Version options that changed are listed, since the database is not undone
-- **Alerts** by email, webhook (JSON or Slack), admin notice and Site Health, rate-limited per page
-- **Works with the Axle family**: Activity Log with Undo logs runs, Update Rehearsal is suggested for the next update, Axle Read-Only Mode blocks rollbacks during a freeze
-- **An external worker** contract for real screenshots from your own machine or CI, with a reference Playwright script
-- **Privacy** export and erase, no page contents stored, secrets encrypted, **WP-CLI** for everything, abilities, and multisite
+- Rollback: every plugin and theme is zipped before its update. One click (or WP-CLI, or auto rollback, off by default) puts it back, clears OPcache and checks again. Version options that changed are listed, since the database is not undone
+- Alerts by email, webhook (JSON or Slack), admin notice and Site Health, rate-limited per page
+- Works with the Axle family: Activity Log with Undo logs runs, Update Rehearsal is suggested for the next update, Axle Read-Only Mode blocks rollbacks during a freeze
+- An external worker contract for real screenshots from your own machine or CI, with a reference Playwright script
+- Privacy export and erase, no page contents stored, secrets encrypted, WP-CLI for everything, abilities, and multisite
 
 ## Install
 

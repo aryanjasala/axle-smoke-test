@@ -33,7 +33,7 @@ final class Settings {
 	private ?array $cache = null;
 
 	/**
-	 * The defaults.
+	 * The value of each setting the site has not saved.
 	 *
 	 * @return array
 	 */

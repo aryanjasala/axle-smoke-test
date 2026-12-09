@@ -47,7 +47,7 @@ final class SiteHealth implements Service {
 	}
 
 	/**
-	 * Adds the test.
+	 * Adds the Last smoke test and private backups tests to Site Health.
 	 *
 	 * @param array $tests Tests.
 	 * @return array
