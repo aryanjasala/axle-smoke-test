@@ -3,7 +3,7 @@
  * Plugin Name:       Axle Smoke Test
  * Plugin URI:        https://github.com/aryanjasala/axle-smoke-test
  * Description:       Checks your key pages after every update, theme switch or deploy. Finds fatals, PHP warnings, JavaScript errors, missing files and broken layouts, and rolls back the plugin or theme that broke the site.
- * Version:           1.0.1
+ * Version:           1.1.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\SmokeTest;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '1.0.1';
+const VERSION     = '1.1.0';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\SmokeTest\Foo\Bar lives in src/Foo/Bar.php.
