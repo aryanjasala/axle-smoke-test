@@ -61,6 +61,20 @@ class Runner implements Service {
 	private Attribution $attribution;
 
 	/**
+	 * What the site can do, compared run to run.
+	 *
+	 * @var Capabilities|null
+	 */
+	private ?Capabilities $capabilities;
+
+	/**
+	 * The shop walk, or null to skip it.
+	 *
+	 * @var Shop|null
+	 */
+	private ?Shop $shop;
+
+	/**
 	 * The coverage set.
 	 *
 	 * @var Coverage|null
@@ -84,20 +98,24 @@ class Runner implements Service {
 	/**
 	 * Sets up the runner.
 	 *
-	 * @param Settings    $settings    Settings.
-	 * @param Runs        $runs        Storage.
-	 * @param Urls        $urls        Key URLs.
-	 * @param Checker     $checker     The server tier.
-	 * @param Attribution $attribution Error attribution.
-	 * @param Coverage    $coverage    The coverage set, or null to check key URLs only.
+	 * @param Settings     $settings    Settings.
+	 * @param Runs         $runs        Storage.
+	 * @param Urls         $urls        Key URLs.
+	 * @param Checker      $checker     The server tier.
+	 * @param Attribution  $attribution Error attribution.
+	 * @param Coverage     $coverage     The coverage set, or null to check key URLs only.
+	 * @param Capabilities $capabilities What the site can do, or null to skip that check.
+	 * @param Shop         $shop         The shop walk, or null to skip it.
 	 */
-	public function __construct( Settings $settings, Runs $runs, Urls $urls, Checker $checker, Attribution $attribution, ?Coverage $coverage = null ) {
-		$this->coverage    = $coverage;
-		$this->settings    = $settings;
-		$this->runs        = $runs;
-		$this->urls        = $urls;
-		$this->checker     = $checker;
-		$this->attribution = $attribution;
+	public function __construct( Settings $settings, Runs $runs, Urls $urls, Checker $checker, Attribution $attribution, ?Coverage $coverage = null, ?Capabilities $capabilities = null, ?Shop $shop = null ) {
+		$this->coverage     = $coverage;
+		$this->capabilities = $capabilities;
+		$this->shop         = $shop;
+		$this->settings     = $settings;
+		$this->runs         = $runs;
+		$this->urls         = $urls;
+		$this->checker      = $checker;
+		$this->attribution  = $attribution;
 	}
 
 	/**
@@ -385,6 +403,14 @@ class Runner implements Service {
 		$context['duration_ms']  = (int) round( ( microtime( true ) - $started ) * 1000 );
 		if ( $coverage ) {
 			$context['coverage'] = $coverage;
+		}
+		$capabilities = $this->capabilities ? $this->capabilities->check( $run ) : array();
+		if ( $capabilities ) {
+			$context['capabilities'] = $capabilities;
+		}
+		$shop = $this->shop ? $this->shop->check( $run ) : array();
+		if ( $shop ) {
+			$context['shop'] = $shop;
 		}
 
 		$wants_browser = $this->settings->get( 'browser_tier' ) && $context['browser_urls'] && false !== ( $context['browser'] ?? true );
@@ -807,15 +833,33 @@ class Runner implements Service {
 		$verdict = $results ? Verdict::for_run( $run, array_values( $per_url ) ) : '';
 		$items   = (array) ( $run['context']['items'] ?? array() );
 
+		// A dead Add to cart on pages that all load: amber, never red, so it never starts an automatic rollback.
+		$shop = (array) ( $run['context']['shop'] ?? array() );
+		if ( 'failed' === ( $shop['status'] ?? '' ) && '' !== $verdict ) {
+			$verdict = Verdict::worst( $verdict, Verdict::AMBER );
+		}
+
+		// Pages that are fine but a shortcode, block or route is gone: amber, and blamed on whoever registered it.
+		$capabilities = (array) ( $run['context']['capabilities'] ?? array() );
+		if ( ! empty( $capabilities['lost_total'] ) && empty( $capabilities['accepted'] ) && '' !== $verdict ) {
+			$verdict = Verdict::worst( $verdict, Verdict::AMBER );
+			foreach ( (array) ( $capabilities['sources'] ?? array() ) as $source => $count ) {
+				$sources[ (string) $source ] = ( $sources[ (string) $source ] ?? 0 ) + (int) $count;
+			}
+			arsort( $sources );
+		}
+
 		$summary = array_merge(
 			$run['summary'],
 			array(
-				'counts'      => $counts,
-				'urls'        => count( $per_url ),
-				'tiers'       => array_keys( $tiers ),
-				'sources'     => $sources,
-				'change'      => self::describe_change( $items ),
-				'db_versions' => self::changed_versions( (array) ( $run['context']['versions_before'] ?? array() ) ),
+				'counts'       => $counts,
+				'urls'         => count( $per_url ),
+				'tiers'        => array_keys( $tiers ),
+				'sources'      => $sources,
+				'change'       => self::describe_change( $items ),
+				'db_versions'  => self::changed_versions( (array) ( $run['context']['versions_before'] ?? array() ) ),
+				'capabilities' => array_diff_key( $capabilities, array( 'rewrite' => true ) ),
+				'shop'         => $shop,
 			)
 		);
 

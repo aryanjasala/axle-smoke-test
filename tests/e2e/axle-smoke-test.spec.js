@@ -62,6 +62,8 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		createContent();
 		resetRuns();
 		wp( 'axle-smoke-test', 'backups', 'purge', '--all' );
+		// The other tests are about pages. The registration check has its own test below.
+		setSettings( { capability_diff: false } );
 	} );
 
 	test.afterAll( () => {
@@ -493,6 +495,24 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		const dir = wpEval( 'echo AryanX\\Axle\\SmokeTest\\Backups::dir();' );
 		expect( dir ).toMatch( /\/axle-smoke-test-[A-Za-z0-9]{32}\/backups$/ );
 		expect( wpEval( 'echo AryanX\\Axle\\SmokeTest\\Storage::thumbs_dir();' ) ).toMatch( /\/axle-smoke-test-[A-Za-z0-9]{32}$/ );
+	} );
+
+	test( 'a lost shortcode turns green pages amber, and accepting it clears that', () => {
+		setSettings( { capability_diff: true } );
+		const start = () => JSON.parse( wpEval( '$r = AryanX\\Axle\\SmokeTest\\Plugin::instance()->runner()->start( "manual", array( "browser" => false ), 1 ); echo wp_json_encode( array( "id" => $r["id"] ) );' ) ).id;
+
+		// The first run takes the list. Pretend the site used to have a shortcode that is not there now.
+		start();
+		wpEval( '$b = AryanX\\Axle\\SmokeTest\\Capabilities::baseline(); $b["types"]["shortcodes"][] = "axle_gone_shortcode"; $b["owners"]["shortcodes"]["axle_gone_shortcode"] = "plugin:smoke-fixture"; update_option( AryanX\\Axle\\SmokeTest\\Capabilities::BASELINE_OPTION, $b, false );' );
+		const id = start();
+		const run = getRun( id );
+		expect( run.verdict ).toBe( 'amber' );
+		expect( run.summary.capabilities.lost.shortcodes.names ).toContain( 'axle_gone_shortcode' );
+		expect( run.summary.sources[ 'plugin:smoke-fixture' ] ).toBeGreaterThan( 0 );
+
+		wp( 'axle-smoke-test', 'capabilities', 'accept', String( id ) );
+		expect( getRun( id ).verdict ).toBe( 'green' );
+		setSettings( { capability_diff: false } );
 	} );
 
 	test( 'settings: the webhook URL and basic-auth password are stored encrypted and never shown back', async ( { page } ) => {

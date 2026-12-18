@@ -8,7 +8,9 @@
 namespace AryanX\Axle\SmokeTest\Admin;
 
 use AryanX\Axle\SmokeTest\Backups;
+use AryanX\Axle\SmokeTest\Capabilities;
 use AryanX\Axle\SmokeTest\Coverage;
+use AryanX\Axle\SmokeTest\Culprit;
 use AryanX\Axle\SmokeTest\Family;
 use AryanX\Axle\SmokeTest\Presets;
 use AryanX\Axle\SmokeTest\RoleUser;
@@ -34,7 +36,7 @@ final class Page implements Service {
 
 	public const SLUG = 'axle-smoke-test';
 
-	private const ACTIONS = array( 'save_settings', 'add_url', 'remove_url', 'baseline', 'rollback', 'run', 'mu_plugin', 'dismiss', 'save_rules', 'accept_finding', 'add_suggestions', 'dismiss_steps', 'undo', 'coverage_scan' );
+	private const ACTIONS = array( 'save_settings', 'add_url', 'remove_url', 'baseline', 'rollback', 'run', 'mu_plugin', 'dismiss', 'save_rules', 'accept_finding', 'add_suggestions', 'dismiss_steps', 'undo', 'coverage_scan', 'accept_capabilities', 'find_culprit', 'stop_culprit' );
 
 	/** The user meta that hides the Get started card. */
 	public const STEPS_META = 'axle_smoke_test_steps_dismissed';
@@ -68,16 +70,25 @@ final class Page implements Service {
 	private string $hook = '';
 
 	/**
+	 * The search for the plugin that broke the site.
+	 *
+	 * @var Culprit
+	 */
+	private Culprit $culprit;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Settings $settings Settings.
 	 * @param Runner   $runner   The runner.
 	 * @param Rollback $rollback Rollbacks.
+	 * @param Culprit  $culprit  The search for the plugin that broke the site.
 	 */
-	public function __construct( Settings $settings, Runner $runner, Rollback $rollback ) {
+	public function __construct( Settings $settings, Runner $runner, Rollback $rollback, ?Culprit $culprit = null ) {
 		$this->settings = $settings;
 		$this->runner   = $runner;
 		$this->rollback = $rollback;
+		$this->culprit  = $culprit ?? new Culprit( $runner, $rollback );
 	}
 
 	/**
@@ -232,6 +243,9 @@ final class Page implements Service {
 			'saved'             => __( 'Settings saved.', 'axle-smoke-test' ),
 			'url_added'         => __( 'URL added.', 'axle-smoke-test' ),
 			'url_removed'       => __( 'URL removed.', 'axle-smoke-test' ),
+			'culprit_started'   => __( 'Searching for the culprit. This takes a few minutes: reload this page to see the steps.', 'axle-smoke-test' ),
+			'culprit_stopped'   => __( 'Stopped. The new versions are back.', 'axle-smoke-test' ),
+			'capabilities'      => __( 'Accepted. The next run compares with this list.', 'axle-smoke-test' ),
 			'baseline'          => __( 'Accepted as the new baseline. The next run compares against it.', 'axle-smoke-test' ),
 			'rolled_back'       => __( 'Rolled back. The smoke test ran again: see the new run below.', 'axle-smoke-test' ),
 			'ran'               => __( 'Smoke test finished.', 'axle-smoke-test' ),
@@ -670,8 +684,167 @@ final class Page implements Service {
 			}
 		}
 
+		$this->capabilities_card( $run );
+		$this->shop_card( $run );
 		$this->findings( $results );
 		$this->results_table( $run, $results );
+	}
+
+	/**
+	 * The search for the plugin that broke the site: the button, the steps so far, the answer.
+	 *
+	 * @param array $run        The run.
+	 * @param int   $candidates How many updated items have a backup.
+	 */
+	private function culprit_section( array $run, int $candidates ): void {
+		$state = Culprit::state();
+		$mine  = (int) ( $state['run'] ?? 0 ) === (int) $run['id'];
+
+		if ( $mine && 'working' === ( $state['status'] ?? '' ) ) {
+			echo '<h3>' . esc_html__( 'Finding the culprit', 'axle-smoke-test' ) . '</h3>';
+			/* translators: %d: number of checks done so far. */
+			echo '<p role="status">' . esc_html( sprintf( _n( 'Working: %d check done. Reload this page to see the next one.', 'Working: %d checks done. Reload this page to see the next one.', count( (array) $state['steps'] ), 'axle-smoke-test' ), count( (array) $state['steps'] ) ) ) . '</p>';
+			self::confirm_button(
+				'stop_culprit',
+				__( 'Stop and put the new versions back', 'axle-smoke-test' ),
+				array( 'run' => (int) $run['id'] ),
+				__( 'The search stops and every plugin and theme that was rolled back for it gets its new version again.', 'axle-smoke-test' ),
+				__( 'Stop the search', 'axle-smoke-test' )
+			);
+			return;
+		}
+
+		if ( $mine && 'working' !== ( $state['status'] ?? '' ) ) {
+			$names = array();
+			foreach ( (array) $state['steps'] as $number => $step ) {
+				$labels = array();
+				foreach ( (array) $step['rolled_back'] as $id ) {
+					$labels[] = (string) ( $state['items'][ $id ]['name'] ?? $id );
+				}
+				/* translators: 1: step number, 2: plugin and theme names, 3: verdict. */
+				$names[] = sprintf( __( 'Step %1$d: with %2$s rolled back, the check was %3$s.', 'axle-smoke-test' ), $number + 1, implode( ', ', $labels ), (string) $step['verdict'] );
+			}
+			echo '<h3>' . esc_html__( 'Finding the culprit', 'axle-smoke-test' ) . '</h3>';
+			if ( 'found' === $state['result'] ) {
+				/* translators: %s: plugin or theme name. */
+				echo '<p><strong>' . esc_html( sprintf( __( 'The culprit is %s.', 'axle-smoke-test' ), (string) $state['items'][ $state['culprit'] ]['name'] ) ) . '</strong> ' . esc_html__( 'All the new versions are back. Roll the culprit back with the button above.', 'axle-smoke-test' ) . '</p>';
+			} elseif ( 'not_in_batch' === $state['result'] ) {
+				echo '<p>' . esc_html__( 'Rolling back every update did not fix it, so these updates are not the cause. All the new versions are back.', 'axle-smoke-test' ) . '</p>';
+			} elseif ( 'failed' === $state['result'] ) {
+				echo '<div class="notice notice-error inline"><p>' . esc_html( (string) $state['error'] ) . '</p></div>';
+			} else {
+				echo '<p>' . esc_html__( 'The search was stopped. All the new versions are back.', 'axle-smoke-test' ) . '</p>';
+			}
+			if ( $names ) {
+				echo '<ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', $names ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Every item is escaped above.
+			}
+			if ( 'failed' === $state['result'] ) {
+				return;
+			}
+		}
+
+		if ( $candidates >= 2 && 'rollback' !== $run['trigger_type'] && ! Culprit::busy() && ! Family::frozen() ) {
+			self::confirm_button(
+				'find_culprit',
+				__( 'Find the culprit', 'axle-smoke-test' ),
+				array( 'run' => (int) $run['id'] ),
+				__( 'This rolls back half of the updated plugins and themes, checks the site, and narrows it down until one is left. It takes a few minutes and the site runs old code for parts of that time. At the end every new version is back. It assumes one plugin or theme is to blame.', 'axle-smoke-test' ),
+				__( 'Start the search', 'axle-smoke-test' ),
+				'button'
+			);
+		}
+	}
+
+	/**
+	 * The shop walk: each step of the cart and checkout, and the one that broke.
+	 *
+	 * @param array $run The run.
+	 */
+	private function shop_card( array $run ): void {
+		$shop = (array) ( $run['context']['shop'] ?? array() );
+		if ( 'failed' !== ( $shop['status'] ?? '' ) ) {
+			return;
+		}
+
+		echo '<section class="axle-card ast-shop" aria-labelledby="ast-shop-title">';
+		echo '<h2 class="axle-card__title" id="ast-shop-title">' . esc_html__( 'The shop walk broke', 'axle-smoke-test' ) . '</h2>';
+		if ( ! empty( $shop['product'] ) ) {
+			/* translators: %s: product name. */
+			echo '<p>' . esc_html( sprintf( __( 'A visitor buying %s, up to the payment step:', 'axle-smoke-test' ), (string) $shop['product'] ) ) . '</p>';
+		}
+		echo '<ul class="ul-disc">';
+		foreach ( (array) $shop['steps'] as $step ) {
+			$text = (string) $step['label'] . ': ' . ( ! empty( $step['ok'] ) ? __( 'worked', 'axle-smoke-test' ) : __( 'failed', 'axle-smoke-test' ) );
+			if ( '' !== (string) $step['message'] ) {
+				$text .= '. ' . (string) $step['message'];
+			}
+			echo '<li>' . esc_html( $text ) . '</li>';
+		}
+		echo '</ul>';
+		echo '<p class="description">' . esc_html__( 'No order was made and the test cart was deleted.', 'axle-smoke-test' ) . '</p>';
+		echo '</section>';
+	}
+
+	/**
+	 * What the site could do before this run and no longer can.
+	 *
+	 * @param array $run The run.
+	 */
+	private function capabilities_card( array $run ): void {
+		$caps = (array) ( $run['context']['capabilities'] ?? array() );
+		if ( empty( $caps['lost'] ) ) {
+			if ( ! empty( $caps['unavailable'] ) ) {
+				/* translators: %s: why the list could not be read. */
+				echo '<p class="description">' . esc_html( sprintf( __( 'What the site can do was not compared: %s', 'axle-smoke-test' ), (string) $caps['unavailable'] ) ) . '</p>';
+			}
+			return;
+		}
+
+		$labels = array(
+			'post_types'  => __( 'Post types', 'axle-smoke-test' ),
+			'taxonomies'  => __( 'Taxonomies', 'axle-smoke-test' ),
+			'blocks'      => __( 'Blocks', 'axle-smoke-test' ),
+			'shortcodes'  => __( 'Shortcodes', 'axle-smoke-test' ),
+			'rest_routes' => __( 'REST routes', 'axle-smoke-test' ),
+			'cron_hooks'  => __( 'Recurring cron events', 'axle-smoke-test' ),
+		);
+		echo '<section class="axle-card ast-capabilities" aria-labelledby="ast-capabilities-title">';
+		echo '<h2 class="axle-card__title" id="ast-capabilities-title">' . esc_html__( 'What the site lost', 'axle-smoke-test' ) . '</h2>';
+		/* translators: %d: number of registrations. */
+		echo '<p>' . esc_html( sprintf( _n( 'The pages load, but %d thing the site could do before is gone.', 'The pages load, but %d things the site could do before are gone.', (int) $caps['lost_total'], 'axle-smoke-test' ), (int) $caps['lost_total'] ) ) . '</p>';
+		foreach ( (array) $caps['lost'] as $type => $info ) {
+			$by = array();
+			foreach ( (array) ( $info['sources'] ?? array() ) as $source => $count ) {
+				/* translators: 1: plugin or theme name, 2: number of items. */
+				$by[] = sprintf( __( '%1$s (%2$d)', 'axle-smoke-test' ), Display::source( (string) $source ), (int) $count );
+			}
+			echo '<details class="ast-finding"><summary><strong>' . esc_html( ( $labels[ $type ] ?? (string) $type ) . ': ' . (int) $info['count'] ) . '</strong>';
+			if ( $by ) {
+				/* translators: %s: plugin or theme names. */
+				echo ' ' . esc_html( sprintf( __( 'from %s', 'axle-smoke-test' ), implode( ', ', $by ) ) );
+			}
+			echo '</summary><ul class="ul-disc">';
+			foreach ( (array) $info['names'] as $name ) {
+				echo '<li><code>' . esc_html( (string) $name ) . '</code></li>';
+			}
+			if ( (int) $info['count'] > count( (array) $info['names'] ) ) {
+				/* translators: %d: number of names not shown. */
+				echo '<li>' . esc_html( sprintf( __( 'and %d more', 'axle-smoke-test' ), (int) $info['count'] - count( (array) $info['names'] ) ) ) . '</li>';
+			}
+			echo '</ul></details>';
+		}
+		if ( empty( $caps['accepted'] ) ) {
+			self::confirm_button(
+				'accept_capabilities',
+				__( 'This was meant', 'axle-smoke-test' ),
+				array( 'run' => (int) $run['id'] ),
+				__( 'The list of what the site can do is replaced with the one from this run. Later runs compare with it.', 'axle-smoke-test' ),
+				__( 'Accept the new list', 'axle-smoke-test' )
+			);
+		} else {
+			echo '<p>' . esc_html__( 'Accepted as meant.', 'axle-smoke-test' ) . '</p>';
+		}
+		echo '</section>';
 	}
 
 	/**
@@ -789,6 +962,7 @@ final class Page implements Service {
 				echo '<p>' . wp_kses_post( sprintf( __( 'Next time, rehearse the update of %s first:', 'axle-smoke-test' ), esc_html( $candidate['name'] ) ) ) . ' <a href="' . esc_url( $rehearse ) . '">' . esc_html__( 'Update Rehearsal', 'axle-smoke-test' ) . '</a></p>';
 			}
 		}
+		$this->culprit_section( $run, count( $candidates ) );
 		if ( ! $candidates && 'rollback' !== $run['trigger_type'] ) {
 			echo '<p>' . esc_html__( 'No rollback is offered: this run has no plugin or theme update with a backup. Core updates are never rolled back.', 'axle-smoke-test' ) . '</p>';
 		}
@@ -1224,6 +1398,54 @@ final class Page implements Service {
 				'done' => is_wp_error( $accepted ) ? '' : 'baseline',
 			),
 			is_wp_error( $accepted ) ? $accepted : null
+		);
+	}
+
+	/**
+	 * Accepts that a run lost registrations, as meant.
+	 */
+	public function handle_accept_capabilities(): void {
+		$this->verify( 'accept_capabilities' );
+		$run = isset( $_POST['run'] ) ? absint( $_POST['run'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in verify().
+		$out = Capabilities::accept( $this->runner, $run );
+		$this->back(
+			array(
+				'run'  => $run,
+				'done' => is_wp_error( $out ) ? '' : 'capabilities',
+			),
+			is_wp_error( $out ) ? $out : null
+		);
+	}
+
+	/**
+	 * Starts the search for the plugin that broke the site.
+	 */
+	public function handle_find_culprit(): void {
+		$this->verify( 'find_culprit' );
+		$run     = isset( $_POST['run'] ) ? absint( $_POST['run'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in verify().
+		$started = $this->culprit->start( $run, get_current_user_id() );
+		$this->back(
+			array(
+				'run'  => $run,
+				'done' => is_wp_error( $started ) ? '' : 'culprit_started',
+			),
+			is_wp_error( $started ) ? $started : null
+		);
+	}
+
+	/**
+	 * Stops the search and puts the new versions back.
+	 */
+	public function handle_stop_culprit(): void {
+		$this->verify( 'stop_culprit' );
+		$run     = isset( $_POST['run'] ) ? absint( $_POST['run'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in verify().
+		$stopped = $this->culprit->abort();
+		$this->back(
+			array(
+				'run'  => $run,
+				'done' => is_wp_error( $stopped ) ? '' : 'culprit_stopped',
+			),
+			is_wp_error( $stopped ) ? $stopped : null
 		);
 	}
 

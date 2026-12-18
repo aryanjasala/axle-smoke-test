@@ -145,9 +145,10 @@ class Backups implements Service {
 	 * @param string $type    plugin or theme.
 	 * @param string $item    Plugin file or theme folder.
 	 * @param string $version Its version now.
+	 * @param bool   $track   Add it to the index, prune and count it. False for a temporary copy the caller deletes.
 	 * @return array|\WP_Error The backup entry.
 	 */
-	public function create( string $type, string $item, string $version ) {
+	public function create( string $type, string $item, string $version, bool $track = true ) {
 		if ( ! class_exists( 'ZipArchive' ) ) {
 			return new \WP_Error( 'axle_smoke_test_no_zip', __( 'PHP has no ZipArchive, so no backup was made.', 'axle-smoke-test' ) );
 		}
@@ -238,6 +239,10 @@ class Backups implements Service {
 			'size'    => (int) filesize( $path ),
 			'created' => time(),
 		);
+
+		if ( ! $track ) {
+			return $entry;
+		}
 
 		$index   = self::all();
 		$index[] = $entry;

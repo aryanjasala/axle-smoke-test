@@ -13,6 +13,7 @@ use AryanX\Axle\SmokeTest\Presets;
 use AryanX\Axle\SmokeTest\RoleUser;
 use AryanX\Axle\SmokeTest\Structure;
 use AryanX\Axle\SmokeTest\Settings;
+use AryanX\Axle\SmokeTest\Shop;
 use AryanX\Axle\SmokeTest\Urls;
 
 defined( 'ABSPATH' ) || exit;
@@ -56,7 +57,11 @@ final class SettingsView {
 	 * @return array
 	 */
 	public static function from_form( array $posted ): array {
-		foreach ( array( 'browser_tier', 'email', 'notice', 'auto_rollback', 'cron_admin_checks', 'daily', 'role_checks', 'coverage' ) as $box ) {
+		foreach ( array( 'browser_tier', 'email', 'notice', 'auto_rollback', 'cron_admin_checks', 'daily', 'role_checks', 'coverage', 'capability_diff', 'shop_walk' ) as $box ) {
+			// Without WooCommerce the box is not on the form, so a missing value is not a choice.
+			if ( 'shop_walk' === $box && ! Shop::available() ) {
+				continue;
+			}
 			$posted[ $box ] = ! empty( $posted[ $box ] );
 		}
 		$auto_pick = array();
@@ -118,6 +123,10 @@ final class SettingsView {
 		echo '<table class="form-table" role="presentation">';
 		$this->checkbox_row( 'browser_tier', __( 'Browser check', 'axle-smoke-test' ), __( 'Also load the pages in a hidden frame of an admin\'s browser, for JavaScript errors and layout changes.', 'axle-smoke-test' ), $s );
 		$this->checkbox_row( 'coverage', __( 'Coverage check', 'axle-smoke-test' ), __( 'After the key URLs, also open the newest page for every block type, shortcode and template the site uses.', 'axle-smoke-test' ), $s );
+		if ( Shop::available() ) {
+			$this->checkbox_row( 'shop_walk', __( 'Shop walk', 'axle-smoke-test' ), __( 'Add the cheapest product to a throwaway cart, work out the totals, list the payment methods and build the checkout fields. It stops before payment: no order is made, and the cart is deleted.', 'axle-smoke-test' ), $s );
+		}
+		$this->checkbox_row( 'capability_diff', __( 'What the site can do', 'axle-smoke-test' ), __( 'Compare the shortcodes, blocks, post types, taxonomies, REST routes and recurring cron events with the last run, and flag what disappeared, with the plugin that registered it.', 'axle-smoke-test' ), $s );
 		$this->number_row( 'text_threshold', __( 'Text change threshold', 'axle-smoke-test' ), __( 'Percent of the visible text that may change before a page turns amber.', 'axle-smoke-test' ), $s, 1, 100 );
 		$this->number_row( 'layout_threshold', __( 'Layout threshold', 'axle-smoke-test' ), __( 'Pixels a landmark may move or resize before a page turns amber.', 'axle-smoke-test' ), $s, 1, 2000 );
 		$this->number_row( 'blank_bytes', __( 'Blank page under', 'axle-smoke-test' ), __( 'Bytes of visible text under which a page counts as blank (red).', 'axle-smoke-test' ), $s, 0, 100000 );
