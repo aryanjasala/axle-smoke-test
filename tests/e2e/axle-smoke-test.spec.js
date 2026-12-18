@@ -489,6 +489,12 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		expect( out[ 0 ] ).toBe( 'good' );
 	} );
 
+	test( 'backups and thumbnails live in folders with a random name', () => {
+		const dir = wpEval( 'echo AryanX\\Axle\\SmokeTest\\Backups::dir();' );
+		expect( dir ).toMatch( /\/axle-smoke-test-[A-Za-z0-9]{32}\/backups$/ );
+		expect( wpEval( 'echo AryanX\\Axle\\SmokeTest\\Storage::thumbs_dir();' ) ).toMatch( /\/axle-smoke-test-[A-Za-z0-9]{32}$/ );
+	} );
+
 	test( 'settings: the webhook URL and basic-auth password are stored encrypted and never shown back', async ( { page } ) => {
 		await page.goto( `${ SCREEN }&tab=settings` );
 		await page.getByLabel( 'Webhook URL' ).fill( 'https://hooks.example.com/services/T000/B000/secret-token' );

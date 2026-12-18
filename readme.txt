@@ -22,7 +22,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
 * After plugin, theme, core and translation updates, manual or automatic.
 * After a plugin is installed or activated, and after a theme switch.
-* After a deploy: every 5 minutes it compares the versions and file dates of every plugin and theme, plus `.git/HEAD` and `composer.lock`. Code changed outside WordPress starts a run too.
+* After a deploy: every 5 minutes it compares the versions and file dates of every plugin and theme, plus each git checkout (`.git/HEAD`, the branch file a `git pull` moves, and `packed-refs`) and `composer.lock`. Code changed outside WordPress starts a run too.
 * When you press Run now, from WP-CLI (`wp axle-smoke-test run`, which exits with 1 on red for deploy pipelines), the REST API or an ability.
 * A batch of updates makes one run, 60 seconds after the last change.
 
@@ -61,7 +61,7 @@ Some pages break for an editor or a customer and not for you. Switch on Check as
 
 **Rollback:**
 
-Before each plugin or theme update, the current files are zipped (up to 100 MB each, 500 MB in all, the last 2 per item, for 14 days). A red run offers "Roll back Smoke Fixture to 1.1": it puts the old files back, clears OPcache and runs the check again. Auto rollback is there too, off by default. Database changes the new version made are not undone, and the run lists the version options that changed so you know. Core updates are never rolled back.
+Before each plugin or theme update, the current files are zipped (up to 100 MB each, 500 MB in all, the last 2 per item, for 14 days). A red run offers "Roll back Smoke Fixture to 1.1": it puts the old files back, clears OPcache and runs the check again. Auto rollback is there too, off by default: it only acts when the errors are blamed on the updated item, and it checks the failing pages once more first. If a backup cannot be made (too big, too many files, too slow, no disk space), the update goes ahead and the run says so. Database changes the new version made are not undone, and the run lists the version options that changed so you know. Core updates are never rolled back.
 
 **Alerts:**
 

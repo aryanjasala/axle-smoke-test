@@ -14,6 +14,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Storage {
 
+	public const KEY_OPTION = 'axle_smoke_test_store_key';
+
 	/**
 	 * The filesystem, when WordPress can write files directly.
 	 *
@@ -61,13 +63,52 @@ final class Storage {
 	}
 
 	/**
+	 * The random part of the folder names. A server that ignores .htaccess
+	 * (nginx) serves a guessed file URL, so the folder name is not guessable.
+	 *
+	 * @return string
+	 */
+	public static function key(): string {
+		$key = get_option( self::KEY_OPTION, '' );
+		if ( ! is_string( $key ) || 1 !== preg_match( '/^[A-Za-z0-9]{32}$/', $key ) ) {
+			$key = wp_generate_password( 32, false );
+			update_option( self::KEY_OPTION, $key, false );
+		}
+
+		return $key;
+	}
+
+	/**
 	 * The thumbnails folder in uploads.
 	 *
 	 * @return string
 	 */
 	public static function thumbs_dir(): string {
 		$uploads = wp_get_upload_dir();
+		return trailingslashit( $uploads['basedir'] ) . 'axle-smoke-test-' . self::key();
+	}
+
+	/**
+	 * The folder older versions used, still read for thumbnails saved there.
+	 *
+	 * @return string
+	 */
+	public static function legacy_thumbs_dir(): string {
+		$uploads = wp_get_upload_dir();
 		return trailingslashit( $uploads['basedir'] ) . 'axle-smoke-test';
+	}
+
+	/**
+	 * The path of a saved thumbnail, in the new folder or the old one.
+	 *
+	 * @param string $name File name.
+	 * @return string
+	 */
+	public static function thumb_path( string $name ): string {
+		$name = basename( $name );
+		$path = self::thumbs_dir() . '/' . $name;
+
+		return is_file( $path ) || ! is_file( self::legacy_thumbs_dir() . '/' . $name ) ? $path : self::legacy_thumbs_dir() . '/' . $name;
 	}
 
 	/**
