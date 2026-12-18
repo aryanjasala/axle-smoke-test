@@ -96,12 +96,38 @@ test.describe.serial( 'Axle Smoke Test: coverage, grouped findings and baselines
 		await expect( row ).toContainText( 'Failed, so it cannot be the baseline' );
 		await expect( row.locator( 'summary', { hasText: /^Accept$/ } ) ).toHaveCount( 0 );
 		const failed = getRun( seeded.red ).results.find( ( item ) => item.verdict === 'red' );
+		const baselines = () => getRun( seeded.red ).results.filter( ( item ) => item.is_baseline === 1 ).length;
+		const before = baselines();
+		let refused = '';
 		try {
-			wp( 'axle-smoke-test', 'baseline', 'accept', String( seeded.red ), `--url=${ failed.url_key }` );
+			wp( 'axle-smoke-test', 'baseline', 'accept', String( seeded.red ), `--url-key=${ failed.url_key }` );
 		} catch ( error ) {
-			// The command refuses, as it should.
+			refused = String( error.stderr );
 		}
+		expect( refused ).toContain( 'Nothing to accept' );
 		expect( getRun( seeded.red ).results.find( ( item ) => item.id === failed.id ).is_baseline ).toBe( 0 );
+		// Only that URL was looked at: the run's pages that passed did not become the baseline either.
+		expect( baselines() ).toBe( before );
+	} );
+
+	test( 'WP-CLI accepts one URL of a run with --url-key, and the whole run without it', () => {
+		const seeded = seedScreens();
+		const results = () => getRun( seeded.amber ).results;
+		const home = results().filter( ( item ) => item.url_key === 'home' );
+		const others = () => results().filter( ( item ) => item.url_key !== 'home' && item.is_baseline === 1 ).length;
+		expect( home.length ).toBeGreaterThan( 0 );
+		expect( home.every( ( item ) => item.is_baseline === 0 ) ).toBe( true );
+		const othersBefore = others();
+		expect( othersBefore ).toBeLessThan( results().length - home.length );
+
+		const one = wp( 'axle-smoke-test', 'baseline', 'accept', String( seeded.amber ), '--url-key=home' );
+		expect( one ).toContain( `Accepted ${ home.length } result${ 1 === home.length ? '' : 's' } of home as the baseline.` );
+		expect( results().filter( ( item ) => item.url_key === 'home' ).every( ( item ) => item.is_baseline === 1 ) ).toBe( true );
+		expect( others() ).toBe( othersBefore );
+
+		const all = wp( 'axle-smoke-test', 'baseline', 'accept', String( seeded.amber ) );
+		expect( all ).toContain( 'for every URL in the run' );
+		expect( results().every( ( item ) => item.is_baseline === 1 ) ).toBe( true );
 	} );
 
 	test( 'accepting an amber page as the baseline can be undone', async ( { page } ) => {

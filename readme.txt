@@ -2,9 +2,9 @@
 Contributors: aryanjasala
 Tags: smoke test, updates, rollback, monitoring, deploy
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,7 +79,7 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 = WP-CLI =
 
 * `wp axle-smoke-test run [--urls=<keys>] [--reason=<text>] [--wait]` runs a check now and exits with 1 on red.
-* `wp axle-smoke-test list`, `show <id>`, `urls list|add|remove`, `rules list|set|clear`, `findings accept|restore`, `suggestions list|add`, `coverage status|rescan`, `role-checks status|on|off`, `baseline accept <run-id>`, `rollback <run-id> [--item=<plugin>]`, `backups list|purge` and `purge`.
+* `wp axle-smoke-test list`, `show <id>`, `urls list|add|remove`, `rules list|set|clear`, `findings accept|restore`, `suggestions list|add`, `coverage status|rescan`, `role-checks status|on|off`, `baseline accept <run-id> [--url-key=<key>]`, `rollback <run-id> [--item=<plugin>]`, `backups list|purge` and `purge`.
 
 = For developers =
 
@@ -148,6 +148,12 @@ Yes, per site. Network Admin > Settings > Smoke Test shows the latest verdict of
 5. Settings: key URLs, what to check and how to be told.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens and prefix the UI asset handles
+
+= 1.0.1 =
+* Fix: accept one URL's baseline from WP-CLI with --url-key
 
 = 1.0.0 =
 * First release.

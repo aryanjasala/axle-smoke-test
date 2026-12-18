@@ -9,6 +9,9 @@ namespace AryanX\Axle\SmokeTest\Tests\Unit;
 
 use AryanX\Axle\SmokeTest\Attribution;
 use AryanX\Axle\SmokeTest\Checker;
+use AryanX\Axle\SmokeTest\Cleanup;
+use AryanX\Axle\SmokeTest\Cli\Command;
+use AryanX\Axle\SmokeTest\Rollback;
 use AryanX\Axle\SmokeTest\Rules;
 use AryanX\Axle\SmokeTest\Runner;
 use AryanX\Axle\SmokeTest\Schema;
@@ -17,6 +20,8 @@ use AryanX\Axle\SmokeTest\Urls;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
+
+require_once dirname( __DIR__ ) . '/Stubs/wp-cli.php';
 
 /**
  * A checker that answers from a list instead of loading pages.
@@ -199,6 +204,31 @@ final class RunnerTest extends SmokeTestCase {
 		$this->assertSame( 1, $runner->accept_baseline( (int) $run['id'], 'shop' ) );
 		$this->assertSame( 1, $this->runs->results[2]['is_baseline'] );
 		$this->assertSame( 'axle_smoke_test_no_results', $runner->accept_baseline( (int) $run['id'], 'nope' )->get_error_code() );
+	}
+
+	public function test_wp_cli_accepts_one_url_with_url_key_and_the_whole_run_without_it(): void {
+		\WP_CLI::reset();
+		$runner                         = $this->runner();
+		$command                        = new Command( $runner, new Rollback( new Settings(), $runner ), new Cleanup( new Settings(), $runner ) );
+		$this->checker->answers['home'] = array( 'php_errors' => array( array( 'type' => 'warning', 'message' => 'Deprecated thing', 'file' => '', 'line' => 3 ) ) );
+		$this->checker->answers['shop'] = array( 'php_errors' => array( array( 'type' => 'warning', 'message' => 'Undefined variable $x', 'file' => '', 'line' => 1 ) ) );
+		$run                            = $runner->start( 'cli', array( 'browser' => false ), 0 );
+		$this->assertSame( array( 'home', 'shop' ), array( $this->runs->results[1]['url_key'], $this->runs->results[2]['url_key'] ) );
+		$this->assertSame( 0, $this->runs->results[1]['is_baseline'] );
+		$this->assertSame( 0, $this->runs->results[2]['is_baseline'] );
+
+		$command->baseline( array( 'accept', (string) $run['id'] ), array( 'url-key' => 'shop' ) );
+		$this->assertSame( 1, $this->runs->results[2]['is_baseline'] );
+		$this->assertSame( 0, $this->runs->results[1]['is_baseline'], 'The other URL is left alone.' );
+		$this->assertSame( 'Success: Accepted 1 result of shop as the baseline.', end( \WP_CLI::$lines ) );
+
+		$command->baseline( array( 'accept', (string) $run['id'] ), array() );
+		$this->assertSame( 1, $this->runs->results[1]['is_baseline'] );
+		$this->assertSame( 'Success: Accepted 2 results as the baseline, for every URL in the run.', end( \WP_CLI::$lines ) );
+
+		$this->expectException( \RuntimeException::class );
+		$this->expectExceptionMessage( 'Nothing to accept' );
+		$command->baseline( array( 'accept', (string) $run['id'] ), array( 'url-key' => 'nope' ) );
 	}
 
 	public function test_a_page_that_failed_on_status_or_a_fatal_never_becomes_the_baseline(): void {
