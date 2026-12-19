@@ -663,7 +663,7 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		const run = getRun( id );
 		const home = result( run, 'home', 'worker' );
 		expect( home.thumb_path ).toMatch( /\.png$/ );
-		expect( wpEval( `echo file_exists( wp_get_upload_dir()["basedir"] . "/axle-smoke-test/${ home.thumb_path }" ) ? "yes" : "no";` ) ).toBe( 'yes' );
+		expect( wpEval( `echo file_exists( AryanX\\Axle\\SmokeTest\\Storage::thumb_path( "${ home.thumb_path }" ) ) ? "yes" : "no";` ) ).toBe( 'yes' );
 
 		// Only the capability gets the screenshot: as admin through REST, never as a plain file.
 		const nonce = ( await ( await request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text() ).trim();
