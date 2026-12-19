@@ -80,6 +80,7 @@ final class RollbackTest extends SmokeTestCase {
 
 	protected function tearDown(): void {
 		$this->clean();
+		Backups::reset_failures();
 		unset( $GLOBALS['wp_filesystem'] );
 		parent::tearDown();
 	}
@@ -234,5 +235,23 @@ final class RollbackTest extends SmokeTestCase {
 		$on->maybe_auto( $this->runs->get( $run ) );
 		$this->assertStringContainsString( 'Version: 1.1', (string) file_get_contents( WP_PLUGIN_DIR . '/shop/shop.php' ) );
 		$this->assertTrue( $this->runs->get( $run )['summary']['auto_rollback'] );
+	}
+
+	public function test_a_backup_that_could_not_be_made_is_reported_on_the_run_item(): void {
+		Actions\expectDone( 'axle_smoke_test_backup_failed' )->once()->with( 'plugin', 'shop/shop.php', \Mockery::type( 'WP_Error' ) );
+		Filters\expectApplied( 'axle_smoke_test_backup_max_bytes' )->once()->andReturn( 1 );
+
+		( new Backups() )->before_update( true, array( 'plugin' => 'shop/shop.php' ) );
+		$item = Backups::with_failure( array( 'type' => 'plugin', 'id' => 'shop/shop.php' ) );
+
+		$this->assertSame( 'Too big to back up.', $item['backup_error'] );
+		$this->assertArrayNotHasKey( 'backup_error', Backups::with_failure( array( 'type' => 'plugin', 'id' => 'other/other.php' ) ) );
+	}
+
+	public function test_a_plugin_with_too_many_files_is_skipped_not_zipped(): void {
+		Filters\expectApplied( 'axle_smoke_test_backup_max_files' )->once()->with( 5000, 'plugin', 'shop/shop.php' )->andReturn( 1 );
+		file_put_contents( WP_PLUGIN_DIR . '/shop/more.php', '<?php' );
+		$error = ( new Backups() )->create( 'plugin', 'shop/shop.php', '1.1' );
+		$this->assertSame( 'axle_smoke_test_too_many_files', $error->get_error_code() );
 	}
 }
