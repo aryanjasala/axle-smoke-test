@@ -141,6 +141,10 @@ final class Triggers implements Service {
 			return;
 		}
 
+		// The plugin list is cached: read it fresh once, after an update, not on every deploy check.
+		if ( function_exists( 'wp_clean_plugins_cache' ) ) {
+			wp_clean_plugins_cache( false );
+		}
 		Fingerprint::save( Fingerprint::parts() );
 		$this->runner->queue(
 			'install' === $action ? 'install' : 'update',
