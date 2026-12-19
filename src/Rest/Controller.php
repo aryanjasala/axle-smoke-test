@@ -560,7 +560,7 @@ final class Controller implements Service {
 	 */
 	public function thumbnail( \WP_REST_Request $request ) {
 		$result = $this->runner->runs()->result( (int) $request['id'] );
-		$path   = $result && '' !== $result['thumb_path'] ? Storage::thumbs_dir() . '/' . basename( $result['thumb_path'] ) : '';
+		$path   = $result && '' !== $result['thumb_path'] ? Storage::thumb_path( (string) $result['thumb_path'] ) : '';
 		if ( '' === $path || ! is_readable( $path ) ) {
 			return self::not_found();
 		}
