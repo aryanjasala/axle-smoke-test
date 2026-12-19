@@ -175,7 +175,7 @@ final class SettingsView {
 		echo '<section class="axle-card">';
 		echo '<h2 class="axle-card__title">' . esc_html__( 'Rollback', 'axle-smoke-test' ) . '</h2>';
 		echo '<table class="form-table" role="presentation">';
-		$this->checkbox_row( 'auto_rollback', __( 'Auto rollback', 'axle-smoke-test' ), __( 'Roll back by itself after a red run, when the errors come from the updated plugin or theme, or only one item was updated. Database changes are not undone.', 'axle-smoke-test' ), $s );
+		$this->checkbox_row( 'auto_rollback', __( 'Auto rollback', 'axle-smoke-test' ), __( 'Roll back by itself after a red run, when the errors are blamed on the updated plugin or theme and are still there when the pages are checked again a few seconds later. Database changes are not undone.', 'axle-smoke-test' ), $s );
 		echo '</table>';
 		echo '</section>';
 
