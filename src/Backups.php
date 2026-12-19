@@ -19,6 +19,13 @@ class Backups implements Service {
 	public const OPTION = 'axle_smoke_test_backups';
 
 	/**
+	 * Why a backup was not made during this request, by "type:item".
+	 *
+	 * @var array<string, string>
+	 */
+	private static array $failures = array();
+
+	/**
 	 * Hooks into updates.
 	 */
 	public function register(): void {
@@ -48,15 +55,62 @@ class Backups implements Service {
 		$hook_extra = (array) $hook_extra;
 		if ( ! empty( $hook_extra['plugin'] ) ) {
 			$file = (string) $hook_extra['plugin'];
-			$this->create( 'plugin', $file, Triggers::plugin_version( $file ) );
+			$this->attempt( 'plugin', $file, Triggers::plugin_version( $file ) );
 		} elseif ( ! empty( $hook_extra['theme'] ) ) {
 			$theme = wp_get_theme( (string) $hook_extra['theme'] );
 			if ( $theme->exists() ) {
-				$this->create( 'theme', (string) $hook_extra['theme'], (string) $theme->get( 'Version' ) );
+				$this->attempt( 'theme', (string) $hook_extra['theme'], (string) $theme->get( 'Version' ) );
 			}
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Makes a backup and remembers why when it could not be made, so the run
+	 * of this update can say so. The update goes ahead either way.
+	 *
+	 * @param string $type    plugin or theme.
+	 * @param string $item    Plugin file or theme folder.
+	 * @param string $version Its version now.
+	 */
+	private function attempt( string $type, string $item, string $version ): void {
+		$made = $this->create( $type, $item, $version );
+		if ( ! is_wp_error( $made ) ) {
+			return;
+		}
+		self::$failures[ $type . ':' . $item ] = $made->get_error_message();
+
+		/**
+		 * Fires when no backup was made before an update. The update still goes ahead.
+		 *
+		 * @param string    $type    plugin or theme.
+		 * @param string    $item    Plugin file or theme folder.
+		 * @param \WP_Error $error   Why.
+		 */
+		do_action( 'axle_smoke_test_backup_failed', $type, $item, $made );
+	}
+
+	/**
+	 * Forgets the failures remembered in this request.
+	 */
+	public static function reset_failures(): void {
+		self::$failures = array();
+	}
+
+	/**
+	 * Adds the reason no backup was made, when that is so, to a run item.
+	 *
+	 * @param array $item Run item with type and id.
+	 * @return array
+	 */
+	public static function with_failure( array $item ): array {
+		$key = (string) ( $item['type'] ?? '' ) . ':' . (string) ( $item['id'] ?? '' );
+		if ( isset( self::$failures[ $key ] ) ) {
+			$item['backup_error'] = self::$failures[ $key ];
+		}
+
+		return $item;
 	}
 
 	/**
@@ -94,8 +148,21 @@ class Backups implements Service {
 			return new \WP_Error( 'axle_smoke_test_no_source', __( 'The files to back up were not found.', 'axle-smoke-test' ) );
 		}
 
-		$files = self::files( $source );
-		$size  = 0;
+		$started = microtime( true );
+		$files   = self::files( $source );
+		/**
+		 * Filters the most files a plugin or theme may have to be backed up before an update.
+		 * Zipping more than this inside the update request risks running out of time.
+		 *
+		 * @param int    $count Default 5000.
+		 * @param string $type  plugin or theme.
+		 * @param string $item  Plugin file or theme folder.
+		 */
+		$max_files = Settings::filtered_int( 'backup_max_files', 5000, 1, PHP_INT_MAX, $type, $item );
+		if ( count( $files ) > $max_files ) {
+			return new \WP_Error( 'axle_smoke_test_too_many_files', __( 'Too many files to back up during the update.', 'axle-smoke-test' ) );
+		}
+		$size = 0;
 		foreach ( $files as $file ) {
 			$size += (int) filesize( $file );
 		}
@@ -131,10 +198,27 @@ class Backups implements Service {
 			return new \WP_Error( 'axle_smoke_test_zip_failed', __( 'The backup zip could not be created.', 'axle-smoke-test' ) );
 		}
 		$base = is_dir( $source ) ? dirname( $source ) : dirname( $source );
+		/**
+		 * Filters the seconds a backup may take before it is given up, so a slow disk never
+		 * pushes the update past the PHP time limit.
+		 *
+		 * @param int    $seconds Default 20.
+		 * @param string $type    plugin or theme.
+		 * @param string $item    Plugin file or theme folder.
+		 */
+		$budget = Settings::filtered_int( 'backup_time_budget', 20, 1, 600, $type, $item );
 		foreach ( $files as $file ) {
+			if ( microtime( true ) - $started > $budget ) {
+				$zip->close();
+				wp_delete_file( $path );
+				return new \WP_Error( 'axle_smoke_test_backup_timeout', __( 'The backup took too long, so it was skipped.', 'axle-smoke-test' ) );
+			}
 			$zip->addFile( $file, ltrim( substr( $file, strlen( $base ) ), '/' ) );
 		}
 		$zip->close();
+		if ( ! file_exists( $path ) ) {
+			return new \WP_Error( 'axle_smoke_test_zip_failed', __( 'The backup zip could not be created.', 'axle-smoke-test' ) );
+		}
 
 		$entry = array(
 			'id'      => substr( md5( $name ), 0, 12 ),
@@ -142,7 +226,7 @@ class Backups implements Service {
 			'item'    => $item,
 			'version' => $version,
 			'file'    => $name,
-			'size'    => file_exists( $path ) ? (int) filesize( $path ) : 0,
+			'size'    => (int) filesize( $path ),
 			'created' => time(),
 		);
 
