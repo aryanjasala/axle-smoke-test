@@ -235,4 +235,47 @@ final class RollbackTest extends SmokeTestCase {
 		$this->assertStringContainsString( 'Version: 1.1', (string) file_get_contents( WP_PLUGIN_DIR . '/shop/shop.php' ) );
 		$this->assertTrue( $this->runs->get( $run )['summary']['auto_rollback'] );
 	}
+
+	private function on_with_runner( bool $still_red ): Rollback {
+		$this->options['axle_smoke_test_settings'] = array(
+			'auto_rollback' => true,
+			'auto_pick'     => array(),
+		);
+		$settings                                  = new Settings();
+		$runner                                    = new class( $settings, $this->runs, new Urls( $settings ), new Checker( $settings, new Attribution( array() ) ), new Attribution( array() ) ) extends Runner {
+			/** @var bool */
+			public $still_red = true;
+
+			public function confirm_red( array $run ): bool {
+				return $this->still_red;
+			}
+		};
+		$runner->still_red                         = $still_red;
+		return new Rollback( $settings, $runner );
+	}
+
+	public function test_auto_rollback_skips_a_run_that_is_green_on_the_second_look(): void {
+		( new Backups() )->create( 'plugin', 'shop/shop.php', '1.1' );
+		$this->write_plugin( '1.2' );
+		Actions\expectDone( 'axle_smoke_test_auto_rollback_skipped' )->once();
+		Actions\expectDone( 'axle_smoke_test_rolled_back' )->never();
+
+		$run = $this->red_run();
+		$this->on_with_runner( false )->maybe_auto( $this->runs->get( $run ) );
+
+		$this->assertStringContainsString( 'Version: 1.2', (string) file_get_contents( WP_PLUGIN_DIR . '/shop/shop.php' ) );
+		$this->assertSame( 'recovered', $this->runs->get( $run )['summary']['auto_rollback_skipped'] );
+	}
+
+	public function test_auto_rollback_needs_the_plugin_to_be_blamed_even_for_a_single_update(): void {
+		( new Backups() )->create( 'plugin', 'shop/shop.php', '1.1' );
+		$this->write_plugin( '1.2' );
+		Actions\expectDone( 'axle_smoke_test_rolled_back' )->never();
+
+		$run = $this->red_run();
+		$this->runs->update( $run, array( 'summary' => array( 'sources' => array() ) ) );
+		$this->on_with_runner( true )->maybe_auto( $this->runs->get( $run ) );
+
+		$this->assertStringContainsString( 'Version: 1.2', (string) file_get_contents( WP_PLUGIN_DIR . '/shop/shop.php' ) );
+	}
 }
