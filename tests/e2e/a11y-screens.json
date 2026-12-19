@@ -178,7 +178,7 @@
           ]
         }
       ],
-      "url": "/wp-admin/index.php",
+      "url": "/wp-admin/plugins.php",
       "include": [
         ".ast-alert-notice"
       ]
