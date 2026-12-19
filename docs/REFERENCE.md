@@ -75,7 +75,7 @@ Errors are blamed on a plugin, must-use plugin or theme by file path (PHP) or sc
 
 ### Rollback
 
-Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test/backups/`. Folders over 100 MB are skipped, as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
+Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test/backups/`. Folders over 100 MB or 5000 files are skipped, and so is a backup that takes over 20 seconds to zip (the update goes ahead, and the run says that no backup was made and why), as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
 
 ```nginx
 location ^~ /wp-content/axle-smoke-test/ { deny all; }
@@ -142,6 +142,9 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_alert_rate_limit` | `$seconds` | 3600 per URL and verdict. 0 alerts every time |
 | `axle_smoke_test_auto_rollback` | `$rollback, $candidate, $run` | The setting (off) and the blame rule |
 | `axle_smoke_test_backup_max_bytes` | `$bytes, $type, $item` | 100 MB |
+| `axle_smoke_test_backup_max_files` | `$count, $type, $item` | 5000 files. A bigger plugin is skipped with a note |
+| `axle_smoke_test_backup_time_budget` | `$seconds, $type, $item` | 20 seconds, 1 to 600. A slower backup is dropped with a note |
+| `axle_smoke_test_backup_failed` (action) | `$type, $item, $error` | Fires when no backup was made before an update. The update goes ahead |
 | `axle_smoke_test_backups_to_keep` | `$count` | 2 per item |
 | `axle_smoke_test_retention_days` | `$days` | 30, from the settings |
 | `axle_smoke_test_retention_runs` | `$runs` | 200, from the settings |
