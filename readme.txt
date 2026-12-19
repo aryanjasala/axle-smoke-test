@@ -63,6 +63,10 @@ Some pages break for an editor or a customer and not for you. Switch on Check as
 
 Pages can all be green while an update removes a shortcode, a block, a REST route or a recurring cron event. Each run reads what is registered on the site, in a request the plugin makes to its own front page with a one-time token, and compares it with the last run that lost nothing. What disappeared is shown with the plugin or theme that registered it, and the run turns amber. Press "This was meant" when it was.
 
+**Shop walk (WooCommerce):**
+
+The run adds the cheapest in-stock product to a throwaway cart, works out the totals, lists the payment methods and builds the checkout fields. It stops before payment: no order is made, no payment method is called, and the cart and its session are deleted. A failed step turns the run amber.
+
 **Rollback:**
 
 Before each plugin or theme update, the current files are zipped (up to 100 MB each, 500 MB in all, the last 2 per item, for 14 days). A red run offers "Roll back Smoke Fixture to 1.1": it puts the old files back, clears OPcache and runs the check again. Auto rollback is there too, off by default. Database changes the new version made are not undone, and the run lists the version options that changed so you know. Core updates are never rolled back.

@@ -44,6 +44,7 @@ An update or a deploy breaks checkout, wp-admin or a page template, and the firs
 - Checks as a role: open the dashboard, profile and WooCommerce account pages as a test user with the role you choose (editor, customer, any but administrator), to catch a page that breaks for them and not for admins. The user is made by the plugin, has no password and cannot sign in, and goes away when you switch it off or uninstall. View only
 - **Key URLs** picked from the site (home, latest post and page, a category, search, a 404, feed, REST API, login, dashboard, Plugins screen, WooCommerce pages) plus your own, each with its expected status
 - Rollback: every plugin and theme is zipped before its update. One click (or WP-CLI, or auto rollback, off by default) puts it back, clears OPcache and checks again. Version options that changed are listed, since the database is not undone
+- Shop walk: on WooCommerce sites, adds the cheapest product to a throwaway cart, works out the totals, lists the payment methods and builds the checkout fields, and stops before payment. No order is made
 - What the site lost: pages can be green while an update removes a shortcode, block, REST route or recurring cron event. Each run compares what is registered with the last run and names the plugin that registered what disappeared
 - Alerts by email, webhook (JSON or Slack), admin notice and Site Health, rate-limited per page
 - Works with the Axle family: Activity Log with Undo logs runs, Update Rehearsal is suggested for the next update, Axle Read-Only Mode blocks rollbacks during a freeze
