@@ -9,6 +9,7 @@ namespace AryanX\Axle\SmokeTest\Cli;
 
 use AryanX\Axle\SmokeTest\Admin\Display;
 use AryanX\Axle\SmokeTest\Backups;
+use AryanX\Axle\SmokeTest\Capabilities;
 use AryanX\Axle\SmokeTest\Cleanup;
 use AryanX\Axle\SmokeTest\Presets;
 use AryanX\Axle\SmokeTest\RoleUser;
@@ -546,6 +547,56 @@ final class Command {
 			'scanning'   => $summary['scanning'] ? 'yes' : 'no',
 		);
 		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), array( $status ), array_keys( $status ) );
+	}
+
+	/**
+	 * Shows what the site can do (shortcodes, blocks, routes ...) or accepts a loss.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<action>]
+	 * : show (default) lists the counts in the last accepted list. accept <run-id> makes what a run found the new list, when losing it was meant.
+	 *
+	 * [<run-id>]
+	 * : The run to accept.
+	 *
+	 * [--format=<format>]
+	 * : table, json, csv or yaml. Default table. For show.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-smoke-test capabilities
+	 *     wp axle-smoke-test capabilities accept 12
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function capabilities( $args, $assoc_args ): void {
+		$action = (string) ( $args[0] ?? 'show' );
+		if ( 'accept' === $action ) {
+			$run = Capabilities::accept( $this->runner, (int) ( $args[1] ?? 0 ) );
+			if ( is_wp_error( $run ) ) {
+				\WP_CLI::error( $run->get_error_message() );
+			}
+			\WP_CLI::success( sprintf( 'Accepted. Run #%d is now %s.', (int) $run['id'], '' !== $run['verdict'] ? $run['verdict'] : $run['status'] ) );
+			return;
+		}
+		if ( 'show' !== $action ) {
+			\WP_CLI::error( 'Use: wp axle-smoke-test capabilities [show|accept <run-id>]' );
+		}
+
+		$baseline = Capabilities::baseline();
+		if ( ! $baseline ) {
+			\WP_CLI::error( 'No list yet. It is taken by the next run.' );
+		}
+		$rows = array();
+		foreach ( (array) $baseline['types'] as $type => $names ) {
+			$rows[] = array(
+				'type'  => $type,
+				'count' => count( (array) $names ),
+			);
+		}
+		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'type', 'count' ) );
 	}
 
 	/**
