@@ -75,10 +75,10 @@ Errors are blamed on a plugin, must-use plugin or theme by file path (PHP) or sc
 
 ### Rollback
 
-Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test/backups/`. Folders over 100 MB are skipped, as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
+Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test-<random>/backups/`. The folder name has 32 random characters, kept in the `axle_smoke_test_store_key` option, so a server that ignores `.htaccess` does not serve a guessable URL. Backups made by older versions are still found in `wp-content/axle-smoke-test/`. Folders over 100 MB are skipped, as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
 
 ```nginx
-location ^~ /wp-content/axle-smoke-test/ { deny all; }
+location ~* ^/wp-content/axle-smoke-test(-[A-Za-z0-9]+)?/ { deny all; }
 ```
 
 A red or amber run with a backup of the version before its update offers "Roll back <item> to <version>". It unzips the backup to a temp folder in `wp-content/upgrade`, swaps the folders (the current one comes back if anything fails), clears OPcache for those files in the web server's PHP too (through a one-time loopback, since WP-CLI and cron have their own OPcache), and runs the check again as a `rollback` run.

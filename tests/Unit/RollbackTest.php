@@ -235,4 +235,9 @@ final class RollbackTest extends SmokeTestCase {
 		$this->assertStringContainsString( 'Version: 1.1', (string) file_get_contents( WP_PLUGIN_DIR . '/shop/shop.php' ) );
 		$this->assertTrue( $this->runs->get( $run )['summary']['auto_rollback'] );
 	}
+
+	public function test_backups_live_in_a_folder_with_a_random_name(): void {
+		$this->assertMatchesRegularExpression( '#/axle-smoke-test-[A-Za-z0-9]{32}/backups$#', Backups::dir() );
+		$this->assertSame( Backups::dir(), Backups::dir() );
+	}
 }
