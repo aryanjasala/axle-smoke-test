@@ -177,6 +177,7 @@ final class SettingsView {
 		echo '<table class="form-table" role="presentation">';
 		$this->checkbox_row( 'auto_rollback', __( 'Auto rollback', 'axle-smoke-test' ), __( 'Roll back by itself after a red run, when the errors come from the updated plugin or theme, or only one item was updated. Database changes are not undone.', 'axle-smoke-test' ), $s );
 		echo '</table>';
+		echo '<p class="description">' . esc_html__( 'The free disk space check looks at the backups folder only. If the plugins folder or the temporary update folder sits on another disk or quota, an update can still run out of room.', 'axle-smoke-test' ) . '</p>';
 		echo '</section>';
 
 		echo '<section class="axle-card">';
