@@ -309,7 +309,6 @@ SITE=https://example.com WP_USER=admin WP_APP_PASSWORD="abcd efgh ijkl mnop qrst
 | `wp axle-smoke-test coverage [status\|rescan] [--format=<f>]` | What the coverage check covers, or a new scan |
 | `wp axle-smoke-test role-checks status\|on [--role=<role>] [--pages=<a,b>]\|off` | Checks pages as a test user with a role |
 | `wp axle-smoke-test baseline accept <run-id> [--url-key=<key>]` | Accepts a run as the baseline, or only the results of one URL |
-One step runs per WP-Cron event, or all at once with `wp axle-smoke-test culprit <run-id>`. The state is one option, a search that has not moved for 30 minutes is given up and undone, "Stop the search" (or `culprit abort`) puts the new versions back at once, and only one search runs at a time. Database changes the updates made are not undone or redone, as with any rollback. It assumes one culprit: with two the check stays red until both are rolled back, and the search ends with a wrong answer or "not these updates". The test runs are marked, send no alerts, and do not change what the site can do list.
 | `wp axle-smoke-test culprit <run-id> [--yes]` | Finds which updated plugin broke the site. `culprit abort` stops a search and puts the new versions back |
 | `wp axle-smoke-test rollback <run-id> [--item=<plugin\|theme>] [--yes]` | Rolls back and runs again |
 | `wp axle-smoke-test backups list\|purge [--all]` | Backups |
