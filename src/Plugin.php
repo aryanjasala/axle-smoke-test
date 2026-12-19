@@ -79,6 +79,13 @@ final class Plugin {
 	private Capabilities $capabilities;
 
 	/**
+	 * The shop walk.
+	 *
+	 * @var Shop
+	 */
+	private Shop $shop;
+
+	/**
 	 * Starts the plugin. Runs on `plugins_loaded`.
 	 */
 	public static function boot(): void {
@@ -106,7 +113,8 @@ final class Plugin {
 		$attribution        = new Attribution();
 		$this->coverage     = new Coverage( $this->settings );
 		$this->capabilities = new Capabilities( $this->settings );
-		$this->runner       = new Runner( $this->settings, $this->runs, new Urls( $this->settings ), new Checker( $this->settings, $attribution ), $attribution, $this->coverage, $this->capabilities );
+		$this->shop         = new Shop( $this->settings );
+		$this->runner       = new Runner( $this->settings, $this->runs, new Urls( $this->settings ), new Checker( $this->settings, $attribution ), $attribution, $this->coverage, $this->capabilities, $this->shop );
 		$this->rollback     = new Rollback( $this->settings, $this->runner );
 		$this->cleanup      = new Cleanup( $this->settings, $this->runner );
 	}
@@ -147,6 +155,7 @@ final class Plugin {
 			$this->runner,
 			$this->coverage,
 			$this->capabilities,
+			$this->shop,
 			new Triggers( $this->runner ),
 			new Backups(),
 			$this->rollback,
