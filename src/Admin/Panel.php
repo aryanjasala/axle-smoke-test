@@ -186,7 +186,20 @@ final class Panel implements Service {
 	private function failed_notice(): void {
 		$run_id = (int) get_option( Alerts::NOTICE_OPTION );
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $run_id || ( $screen && 'tools_page_' . Page::SLUG === $screen->id ) ) {
+		if ( ! $run_id || ! $screen || 'tools_page_' . Page::SLUG === $screen->id ) {
+			return;
+		}
+
+		// Only where someone looks at plugins and updates, not on every admin screen.
+		$screens = array( 'plugins', 'update-core', 'themes', 'plugin-install', 'theme-install', 'plugins-network', 'update-core-network', 'themes-network' );
+
+		/**
+		 * Filters the admin screens (screen IDs) that show the notice about the last failed smoke test.
+		 *
+		 * @param string[] $screens Default: Plugins, Updates, Themes and the install screens.
+		 */
+		$screens = array_map( 'strval', (array) apply_filters( 'axle_smoke_test_notice_screens', $screens ) );
+		if ( ! in_array( $screen->id, $screens, true ) ) {
 			return;
 		}
 		$run = $this->runner->runs()->get( $run_id );
