@@ -534,11 +534,13 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		setFixture( '1.1' );
 
 		await page.goto( '/wp-admin/index.php' );
+		await expect( page.locator( '.ast-alert-notice' ) ).toHaveCount( 0 );
+		await page.goto( '/wp-admin/plugins.php' );
 		await expect( page.locator( '.ast-alert-notice' ) ).toContainText( 'The last smoke test failed.' );
 		await page.goto( '/wp-admin/site-health.php' );
 		await expect( page.getByRole( 'button', { name: 'Last smoke test failed' } ) ).toBeVisible( { timeout: 30000 } );
 
-		await page.goto( '/wp-admin/index.php' );
+		await page.goto( '/wp-admin/plugins.php' );
 		await page.locator( '.ast-alert-notice' ).getByRole( 'button', { name: 'Dismiss the smoke test notice' } ).click();
 		await expect( page.locator( '.ast-alert-notice' ) ).toHaveCount( 0 );
 		expect( wpStatus( 'option', 'get', 'axle_smoke_test_notice' ).code ).toBe( 1 );
