@@ -59,6 +59,10 @@ With WPML, Polylang or TranslatePress the home page of each language, and its sh
 
 Some pages break for an editor or a customer and not for you. Switch on Check as a role, pick a role and the dashboard, profile and WooCommerce account pages are opened as a test user with that role. The user is made by the plugin, has no password and cannot sign in. It gets the same one-page, 60 second login as the wp-admin checks, and it is removed when you switch the feature off or uninstall the plugin. Pages are only viewed.
 
+**What the site lost:**
+
+Pages can all be green while an update removes a shortcode, a block, a REST route or a recurring cron event. Each run reads what is registered on the site, in a request the plugin makes to its own front page with a one-time token, and compares it with the last run that lost nothing. What disappeared is shown with the plugin or theme that registered it, and the run turns amber. Press "This was meant" when it was.
+
 **Rollback:**
 
 Before each plugin or theme update, the current files are zipped (up to 100 MB each, 500 MB in all, the last 2 per item, for 14 days). A red run offers "Roll back Smoke Fixture to 1.1": it puts the old files back, clears OPcache and runs the check again. Auto rollback is there too, off by default. Database changes the new version made are not undone, and the run lists the version options that changed so you know. Core updates are never rolled back.
