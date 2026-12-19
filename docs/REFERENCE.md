@@ -142,6 +142,7 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_alert_rate_limit` | `$seconds` | 3600 per URL and verdict. 0 alerts every time |
 | `axle_smoke_test_auto_rollback` | `$rollback, $candidate, $run` | The setting (off) and the blame rule |
 | `axle_smoke_test_backup_max_bytes` | `$bytes, $type, $item` | 100 MB |
+| `axle_smoke_test_notice_screens` | `$screens` | Plugins, Updates, Themes and the install screens. Where the failed-run notice shows |
 | `axle_smoke_test_backups_to_keep` | `$count` | 2 per item |
 | `axle_smoke_test_retention_days` | `$days` | 30, from the settings |
 | `axle_smoke_test_retention_runs` | `$runs` | 200, from the settings |
