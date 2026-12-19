@@ -673,8 +673,39 @@ final class Page implements Service {
 		}
 
 		$this->capabilities_card( $run );
+		$this->shop_card( $run );
 		$this->findings( $results );
 		$this->results_table( $run, $results );
+	}
+
+	/**
+	 * The shop walk: each step of the cart and checkout, and the one that broke.
+	 *
+	 * @param array $run The run.
+	 */
+	private function shop_card( array $run ): void {
+		$shop = (array) ( $run['context']['shop'] ?? array() );
+		if ( 'failed' !== ( $shop['status'] ?? '' ) ) {
+			return;
+		}
+
+		echo '<section class="axle-card ast-shop" aria-labelledby="ast-shop-title">';
+		echo '<h2 class="axle-card__title" id="ast-shop-title">' . esc_html__( 'The shop walk broke', 'axle-smoke-test' ) . '</h2>';
+		if ( ! empty( $shop['product'] ) ) {
+			/* translators: %s: product name. */
+			echo '<p>' . esc_html( sprintf( __( 'A visitor buying %s, up to the payment step:', 'axle-smoke-test' ), (string) $shop['product'] ) ) . '</p>';
+		}
+		echo '<ul class="ul-disc">';
+		foreach ( (array) $shop['steps'] as $step ) {
+			$text = (string) $step['label'] . ': ' . ( ! empty( $step['ok'] ) ? __( 'worked', 'axle-smoke-test' ) : __( 'failed', 'axle-smoke-test' ) );
+			if ( '' !== (string) $step['message'] ) {
+				$text .= '. ' . (string) $step['message'];
+			}
+			echo '<li>' . esc_html( $text ) . '</li>';
+		}
+		echo '</ul>';
+		echo '<p class="description">' . esc_html__( 'No order was made and the test cart was deleted.', 'axle-smoke-test' ) . '</p>';
+		echo '</section>';
 	}
 
 	/**
