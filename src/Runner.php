@@ -414,6 +414,55 @@ class Runner implements Service {
 	}
 
 	/**
+	 * Checks the red server results of a finished run once more, after a pause.
+	 * A slow first request after an update (cold OPcache, a restarted PHP
+	 * process, a warming cache) looks like a failure and is not one.
+	 *
+	 * @param array $run A finished run.
+	 * @return bool True when a page is still red, or when there was nothing to check again.
+	 */
+	public function confirm_red( array $run ): bool {
+		$keys = array();
+		foreach ( $this->runs->results( (int) $run['id'], 'server' ) as $result ) {
+			if ( Verdict::RED === ( $result['verdict'] ?? '' ) ) {
+				$keys[] = (string) $result['url_key'];
+			}
+		}
+		$urls = $keys ? $this->urls->pick( $keys ) : array();
+		if ( ! $urls ) {
+			return true;
+		}
+
+		/**
+		 * Filters the pause, in seconds, before red pages are checked again ahead of an automatic action.
+		 *
+		 * @param int   $seconds Default 5, between 0 and 30.
+		 * @param array $run     The red run.
+		 */
+		$pause = (int) apply_filters( 'axle_smoke_test_retry_pause', 5, $run );
+		$pause = max( 0, min( 30, $pause ) );
+		if ( $pause > 0 ) {
+			sleep( $pause );
+		}
+
+		$user_id    = $this->admin_user( $run );
+		$thresholds = Verdict::thresholds( $this->settings );
+		$this->checker->reset();
+		$red = false;
+		foreach ( $urls as $url ) {
+			$result  = $this->checker->check( $url, $user_id );
+			$verdict = Verdict::evaluate( $result, $this->runs->baseline( (string) $result['url_key'], (string) $result['tier'] ), $thresholds );
+			if ( Verdict::RED === $verdict['verdict'] ) {
+				$red = true;
+				break;
+			}
+		}
+		AdminSession::sweep( $user_id );
+
+		return $red;
+	}
+
+	/**
 	 * Checks the coverage set after the key URLs, inside the time budget.
 	 *
 	 * @param array   $run        The run.

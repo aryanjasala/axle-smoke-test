@@ -141,6 +141,10 @@ final class Triggers implements Service {
 			return;
 		}
 
+		// The plugin list is cached: read it fresh once, after an update, not on every deploy check.
+		if ( function_exists( 'wp_clean_plugins_cache' ) ) {
+			wp_clean_plugins_cache( false );
+		}
 		Fingerprint::save( Fingerprint::parts() );
 		$this->runner->queue(
 			'install' === $action ? 'install' : 'update',
@@ -284,12 +288,14 @@ final class Triggers implements Service {
 	private function plugin_item( string $file ): array {
 		$data = self::plugin_data( $file );
 
-		return array(
-			'type' => 'plugin',
-			'id'   => $file,
-			'name' => '' !== $data['Name'] ? $data['Name'] : $file,
-			'from' => $this->before[ 'plugin:' . $file ] ?? '',
-			'to'   => $data['Version'],
+		return Backups::with_failure(
+			array(
+				'type' => 'plugin',
+				'id'   => $file,
+				'name' => '' !== $data['Name'] ? $data['Name'] : $file,
+				'from' => $this->before[ 'plugin:' . $file ] ?? '',
+				'to'   => $data['Version'],
+			)
 		);
 	}
 
@@ -304,12 +310,14 @@ final class Triggers implements Service {
 		$theme->cache_delete();
 		$theme = wp_get_theme( $stylesheet );
 
-		return array(
-			'type' => 'theme',
-			'id'   => $stylesheet,
-			'name' => $theme->exists() ? (string) $theme->get( 'Name' ) : $stylesheet,
-			'from' => $this->before[ 'theme:' . $stylesheet ] ?? '',
-			'to'   => $theme->exists() ? (string) $theme->get( 'Version' ) : '',
+		return Backups::with_failure(
+			array(
+				'type' => 'theme',
+				'id'   => $stylesheet,
+				'name' => $theme->exists() ? (string) $theme->get( 'Name' ) : $stylesheet,
+				'from' => $this->before[ 'theme:' . $stylesheet ] ?? '',
+				'to'   => $theme->exists() ? (string) $theme->get( 'Version' ) : '',
+			)
 		);
 	}
 

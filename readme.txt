@@ -65,7 +65,7 @@ Pages can all be green while an update removes a shortcode, a block, a REST rout
 
 **Rollback:**
 
-Before each plugin or theme update, the current files are zipped (up to 100 MB each, 500 MB in all, the last 2 per item, for 14 days). A red run offers "Roll back Smoke Fixture to 1.1": it puts the old files back, clears OPcache and runs the check again. Auto rollback is there too, off by default. Database changes the new version made are not undone, and the run lists the version options that changed so you know. Core updates are never rolled back.
+Before each plugin or theme update, the current files are zipped (up to 100 MB each, 500 MB in all, the last 2 per item, for 14 days). A red run offers "Roll back Smoke Fixture to 1.1": it puts the old files back, clears OPcache and runs the check again. If a backup cannot be made (too big, too many files, too slow, no disk space), the update goes ahead and the run says so. Auto rollback is there too, off by default: it only acts when the errors are blamed on the updated item, and it checks the failing pages once more first. Database changes the new version made are not undone, and the run lists the version options that changed so you know. Core updates are never rolled back.
 
 **Alerts:**
 
