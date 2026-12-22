@@ -369,17 +369,40 @@ class Rollback implements Service {
 			return;
 		}
 
-		$items = (array) ( $run['context']['items'] ?? array() );
-		foreach ( $this->candidates( $run ) as $candidate ) {
+		if ( ! $this->settings->get( 'auto_rollback' ) ) {
+			return;
+		}
+		$candidates = $this->candidates( $run );
+		if ( ! $candidates ) {
+			return;
+		}
+
+		// One more look before anything is undone: a slow first request after an update is not a broken page.
+		if ( ! $this->runner->confirm_red( $run ) ) {
+			$summary                          = (array) $run['summary'];
+			$summary['auto_rollback_skipped'] = 'recovered';
+			$this->runner->runs()->update( (int) $run['id'], array( 'summary' => $summary ) );
+
+			/**
+			 * Fires when a red run was green on the second look, so no automatic rollback was made.
+			 *
+			 * @param array $run The run.
+			 */
+			do_action( 'axle_smoke_test_auto_rollback_skipped', $run );
+			return;
+		}
+
+		foreach ( $candidates as $candidate ) {
 			$prefix   = 'plugin' === $candidate['type'] ? 'plugin:' . $candidate['slug'] : 'theme:' . $candidate['id'];
 			$blamed   = isset( $run['summary']['sources'][ $prefix ] );
-			$eligible = (bool) $this->settings->get( 'auto_rollback' ) && ( $blamed || 1 === count( $items ) );
+			$eligible = $blamed;
 
 			/**
 			 * Filters whether a red run rolls back an updated plugin or theme by itself.
 			 *
-			 * @param bool  $rollback  Default: the auto rollback setting (off), and the
-			 *                         errors are blamed on the item or it was the only update.
+			 * @param bool  $rollback  Default: the errors are blamed on the item and are
+			 *                         still there on a second look. Only runs with the auto
+			 *                         rollback setting on (off by default) get here.
 			 * @param array $candidate type, id, name, current, version, backup.
 			 * @param array $run       The red run.
 			 */
