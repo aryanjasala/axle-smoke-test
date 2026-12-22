@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Before a plugin or theme update replaces the files, zips the current
- * folder to wp-content/axle-smoke-test/backups/, which is closed to the web.
+ * folder to a folder with a random name in the uploads folder, which is closed to the web.
  * Keeps the last two per item, for 14 days, and skips folders over 100 MB.
  */
 class Backups implements Service {
@@ -33,21 +33,24 @@ class Backups implements Service {
 	}
 
 	/**
-	 * The backups folder.
+	 * The backups folder, in uploads like everything else the plugin writes.
 	 *
 	 * @return string
 	 */
 	public static function dir(): string {
-		return WP_CONTENT_DIR . '/axle-smoke-test-' . Storage::key() . '/backups';
+		return Storage::thumbs_dir() . '/backups';
 	}
 
 	/**
-	 * The folder older versions used, still read for backups made there.
+	 * The folders older versions used, still read for backups made there.
 	 *
-	 * @return string
+	 * @return string[]
 	 */
-	public static function legacy_dir(): string {
-		return WP_CONTENT_DIR . '/axle-smoke-test/backups';
+	public static function legacy_dirs(): array {
+		return array(
+			WP_CONTENT_DIR . '/axle-smoke-test-' . Storage::key() . '/backups',
+			WP_CONTENT_DIR . '/axle-smoke-test/backups',
+		);
 	}
 
 	/**
@@ -307,8 +310,16 @@ class Backups implements Service {
 	public static function path( array $entry ): string {
 		$name = basename( (string) $entry['file'] );
 		$path = self::dir() . '/' . $name;
+		if ( file_exists( $path ) ) {
+			return $path;
+		}
+		foreach ( self::legacy_dirs() as $legacy ) {
+			if ( file_exists( $legacy . '/' . $name ) ) {
+				return $legacy . '/' . $name;
+			}
+		}
 
-		return file_exists( $path ) || ! file_exists( self::legacy_dir() . '/' . $name ) ? $path : self::legacy_dir() . '/' . $name;
+		return $path;
 	}
 
 	/**

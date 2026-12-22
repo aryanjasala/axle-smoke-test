@@ -119,7 +119,7 @@ final class SiteHealth implements Service {
 		if ( 'good' === $result['status'] && ! Backups::prepare_dir() ) {
 			$result['status']      = 'recommended';
 			$result['label']       = __( 'Smoke test backups cannot be written', 'axle-smoke-test' );
-			$result['description'] = '<p>' . esc_html__( 'wp-content/axle-smoke-test/backups is not writable, so updates cannot be rolled back.', 'axle-smoke-test' ) . '</p>';
+			$result['description'] = '<p>' . esc_html__( 'The backups folder in uploads is not writable, so updates cannot be rolled back.', 'axle-smoke-test' ) . '</p>';
 		}
 
 		return $result;

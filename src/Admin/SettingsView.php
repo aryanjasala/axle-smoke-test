@@ -188,7 +188,7 @@ final class SettingsView {
 		echo '</table>';
 		echo '<p class="description">' . esc_html__( 'The free disk space check looks at the backups folder only. If the plugins folder or the temporary update folder sits on another disk or quota, an update can still run out of room.', 'axle-smoke-test' ) . '</p>';
 		echo '<p class="description">' . esc_html__( 'Backups are zipped into a folder with a random name in wp-content, which Apache and IIS refuse to serve. On nginx, add a rule that denies it:', 'axle-smoke-test' ) . '</p>';
-		echo '<p><code class="axle-code">' . esc_html( 'location ~* ^/wp-content/axle-smoke-test(-[A-Za-z0-9]+)?/ { deny all; }' ) . '</code></p>';
+		echo '<p><code class="axle-code">' . esc_html( 'location ~* ^/wp-content/(uploads/)?axle-smoke-test(-[A-Za-z0-9]+)?/ { deny all; }' ) . '</code></p>';
 		echo '</section>';
 
 		echo '<section class="axle-card">';
