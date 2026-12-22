@@ -56,7 +56,7 @@ final class SettingsView {
 	 * @return array
 	 */
 	public static function from_form( array $posted ): array {
-		foreach ( array( 'browser_tier', 'email', 'notice', 'auto_rollback', 'cron_admin_checks', 'daily', 'role_checks', 'coverage' ) as $box ) {
+		foreach ( array( 'browser_tier', 'email', 'notice', 'auto_rollback', 'cron_admin_checks', 'daily', 'role_checks', 'coverage', 'capability_diff' ) as $box ) {
 			$posted[ $box ] = ! empty( $posted[ $box ] );
 		}
 		$auto_pick = array();
@@ -118,6 +118,7 @@ final class SettingsView {
 		echo '<table class="form-table" role="presentation">';
 		$this->checkbox_row( 'browser_tier', __( 'Browser check', 'axle-smoke-test' ), __( 'Also load the pages in a hidden frame of an admin\'s browser, for JavaScript errors and layout changes.', 'axle-smoke-test' ), $s );
 		$this->checkbox_row( 'coverage', __( 'Coverage check', 'axle-smoke-test' ), __( 'After the key URLs, also open the newest page for every block type, shortcode and template the site uses.', 'axle-smoke-test' ), $s );
+		$this->checkbox_row( 'capability_diff', __( 'What the site can do', 'axle-smoke-test' ), __( 'Compare the shortcodes, blocks, post types, taxonomies, REST routes and recurring cron events with the last run, and flag what disappeared, with the plugin that registered it.', 'axle-smoke-test' ), $s );
 		$this->number_row( 'text_threshold', __( 'Text change threshold', 'axle-smoke-test' ), __( 'Percent of the visible text that may change before a page turns amber.', 'axle-smoke-test' ), $s, 1, 100 );
 		$this->number_row( 'layout_threshold', __( 'Layout threshold', 'axle-smoke-test' ), __( 'Pixels a landmark may move or resize before a page turns amber.', 'axle-smoke-test' ), $s, 1, 2000 );
 		$this->number_row( 'blank_bytes', __( 'Blank page under', 'axle-smoke-test' ), __( 'Bytes of visible text under which a page counts as blank (red).', 'axle-smoke-test' ), $s, 0, 100000 );
@@ -175,8 +176,11 @@ final class SettingsView {
 		echo '<section class="axle-card">';
 		echo '<h2 class="axle-card__title">' . esc_html__( 'Rollback', 'axle-smoke-test' ) . '</h2>';
 		echo '<table class="form-table" role="presentation">';
-		$this->checkbox_row( 'auto_rollback', __( 'Auto rollback', 'axle-smoke-test' ), __( 'Roll back by itself after a red run, when the errors come from the updated plugin or theme, or only one item was updated. Database changes are not undone.', 'axle-smoke-test' ), $s );
+		$this->checkbox_row( 'auto_rollback', __( 'Auto rollback', 'axle-smoke-test' ), __( 'Roll back by itself after a red run, when the errors are blamed on the updated plugin or theme and are still there when the pages are checked again a few seconds later. Database changes are not undone.', 'axle-smoke-test' ), $s );
 		echo '</table>';
+		echo '<p class="description">' . esc_html__( 'The free disk space check looks at the backups folder only. If the plugins folder or the temporary update folder sits on another disk or quota, an update can still run out of room.', 'axle-smoke-test' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Backups are zipped into a folder with a random name in wp-content, which Apache and IIS refuse to serve. On nginx, add a rule that denies it:', 'axle-smoke-test' ) . '</p>';
+		echo '<p><code class="axle-code">' . esc_html( 'location ~* ^/wp-content/axle-smoke-test(-[A-Za-z0-9]+)?/ { deny all; }' ) . '</code></p>';
 		echo '</section>';
 
 		echo '<section class="axle-card">';

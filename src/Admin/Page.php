@@ -8,6 +8,7 @@
 namespace AryanX\Axle\SmokeTest\Admin;
 
 use AryanX\Axle\SmokeTest\Backups;
+use AryanX\Axle\SmokeTest\Capabilities;
 use AryanX\Axle\SmokeTest\Coverage;
 use AryanX\Axle\SmokeTest\Culprit;
 use AryanX\Axle\SmokeTest\Family;
@@ -35,7 +36,7 @@ final class Page implements Service {
 
 	public const SLUG = 'axle-smoke-test';
 
-	private const ACTIONS = array( 'save_settings', 'add_url', 'remove_url', 'baseline', 'rollback', 'run', 'mu_plugin', 'dismiss', 'save_rules', 'accept_finding', 'add_suggestions', 'dismiss_steps', 'undo', 'coverage_scan', 'find_culprit', 'stop_culprit' );
+	private const ACTIONS = array( 'save_settings', 'add_url', 'remove_url', 'baseline', 'rollback', 'run', 'mu_plugin', 'dismiss', 'save_rules', 'accept_finding', 'add_suggestions', 'dismiss_steps', 'undo', 'coverage_scan', 'find_culprit', 'stop_culprit', 'accept_capabilities' );
 
 	/** The user meta that hides the Get started card. */
 	public const STEPS_META = 'axle_smoke_test_steps_dismissed';
@@ -244,6 +245,7 @@ final class Page implements Service {
 			'url_removed'       => __( 'URL removed.', 'axle-smoke-test' ),
 			'culprit_started'   => __( 'Searching for the culprit. This takes a few minutes: reload this page to see the steps.', 'axle-smoke-test' ),
 			'culprit_stopped'   => __( 'Stopped. The new versions are back.', 'axle-smoke-test' ),
+			'capabilities'      => __( 'Accepted. The next run compares with this list.', 'axle-smoke-test' ),
 			'baseline'          => __( 'Accepted as the new baseline. The next run compares against it.', 'axle-smoke-test' ),
 			'rolled_back'       => __( 'Rolled back. The smoke test ran again: see the new run below.', 'axle-smoke-test' ),
 			'ran'               => __( 'Smoke test finished.', 'axle-smoke-test' ),
@@ -682,6 +684,7 @@ final class Page implements Service {
 			}
 		}
 
+		$this->capabilities_card( $run );
 		$this->findings( $results );
 		$this->results_table( $run, $results );
 	}
@@ -749,6 +752,68 @@ final class Page implements Service {
 				'button'
 			);
 		}
+	}
+
+	/**
+	 * What the site could do before this run and no longer can.
+	 *
+	 * @param array $run The run.
+	 */
+	private function capabilities_card( array $run ): void {
+		$caps = (array) ( $run['context']['capabilities'] ?? array() );
+		if ( empty( $caps['lost'] ) ) {
+			if ( ! empty( $caps['unavailable'] ) ) {
+				/* translators: %s: why the list could not be read. */
+				echo '<p class="description">' . esc_html( sprintf( __( 'What the site can do was not compared: %s', 'axle-smoke-test' ), (string) $caps['unavailable'] ) ) . '</p>';
+			}
+			return;
+		}
+
+		$labels = array(
+			'post_types'  => __( 'Post types', 'axle-smoke-test' ),
+			'taxonomies'  => __( 'Taxonomies', 'axle-smoke-test' ),
+			'blocks'      => __( 'Blocks', 'axle-smoke-test' ),
+			'shortcodes'  => __( 'Shortcodes', 'axle-smoke-test' ),
+			'rest_routes' => __( 'REST routes', 'axle-smoke-test' ),
+			'cron_hooks'  => __( 'Recurring cron events', 'axle-smoke-test' ),
+		);
+		echo '<section class="axle-card ast-capabilities" aria-labelledby="ast-capabilities-title">';
+		echo '<h2 class="axle-card__title" id="ast-capabilities-title">' . esc_html__( 'What the site lost', 'axle-smoke-test' ) . '</h2>';
+		/* translators: %d: number of registrations. */
+		echo '<p>' . esc_html( sprintf( _n( 'The pages load, but %d thing the site could do before is gone.', 'The pages load, but %d things the site could do before are gone.', (int) $caps['lost_total'], 'axle-smoke-test' ), (int) $caps['lost_total'] ) ) . '</p>';
+		foreach ( (array) $caps['lost'] as $type => $info ) {
+			$by = array();
+			foreach ( (array) ( $info['sources'] ?? array() ) as $source => $count ) {
+				/* translators: 1: plugin or theme name, 2: number of items. */
+				$by[] = sprintf( __( '%1$s (%2$d)', 'axle-smoke-test' ), Display::source( (string) $source ), (int) $count );
+			}
+			echo '<details class="ast-finding"><summary><strong>' . esc_html( ( $labels[ $type ] ?? (string) $type ) . ': ' . (int) $info['count'] ) . '</strong>';
+			if ( $by ) {
+				/* translators: %s: plugin or theme names. */
+				echo ' ' . esc_html( sprintf( __( 'from %s', 'axle-smoke-test' ), implode( ', ', $by ) ) );
+			}
+			echo '</summary><ul class="ul-disc">';
+			foreach ( (array) $info['names'] as $name ) {
+				echo '<li><code>' . esc_html( (string) $name ) . '</code></li>';
+			}
+			if ( (int) $info['count'] > count( (array) $info['names'] ) ) {
+				/* translators: %d: number of names not shown. */
+				echo '<li>' . esc_html( sprintf( __( 'and %d more', 'axle-smoke-test' ), (int) $info['count'] - count( (array) $info['names'] ) ) ) . '</li>';
+			}
+			echo '</ul></details>';
+		}
+		if ( empty( $caps['accepted'] ) ) {
+			self::confirm_button(
+				'accept_capabilities',
+				__( 'This was meant', 'axle-smoke-test' ),
+				array( 'run' => (int) $run['id'] ),
+				__( 'The list of what the site can do is replaced with the one from this run. Later runs compare with it.', 'axle-smoke-test' ),
+				__( 'Accept the new list', 'axle-smoke-test' )
+			);
+		} else {
+			echo '<p>' . esc_html__( 'Accepted as meant.', 'axle-smoke-test' ) . '</p>';
+		}
+		echo '</section>';
 	}
 
 	/**
@@ -825,6 +890,13 @@ final class Page implements Service {
 				echo '<li>' . esc_html( sprintf( _n( '%1$s: %2$d problem', '%1$s: %2$d problems', (int) $count, 'axle-smoke-test' ), Display::source( (string) $source ), (int) $count ) ) . '</li>';
 			}
 			echo '</ul>';
+		}
+
+		foreach ( (array) ( $run['context']['items'] ?? array() ) as $changed ) {
+			if ( ! empty( $changed['backup_error'] ) ) {
+				/* translators: 1: plugin or theme name, 2: reason. */
+				echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'No backup was made of %1$s before the update, so it cannot be rolled back here. %2$s', 'axle-smoke-test' ), (string) ( $changed['name'] ?? '' ), (string) $changed['backup_error'] ) ) . '</p></div>';
+			}
 		}
 
 		$candidates = 'rollback' === $run['trigger_type'] ? array() : $this->rollback->candidates( $run );
@@ -1327,6 +1399,22 @@ final class Page implements Service {
 				'done' => is_wp_error( $stopped ) ? '' : 'culprit_stopped',
 			),
 			is_wp_error( $stopped ) ? $stopped : null
+		);
+	}
+
+	/**
+	 * Accepts that a run lost registrations, as meant.
+	 */
+	public function handle_accept_capabilities(): void {
+		$this->verify( 'accept_capabilities' );
+		$run = isset( $_POST['run'] ) ? absint( $_POST['run'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in verify().
+		$out = Capabilities::accept( $this->runner, $run );
+		$this->back(
+			array(
+				'run'  => $run,
+				'done' => is_wp_error( $out ) ? '' : 'capabilities',
+			),
+			is_wp_error( $out ) ? $out : null
 		);
 	}
 

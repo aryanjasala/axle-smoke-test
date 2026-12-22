@@ -61,6 +61,13 @@ class Runner implements Service {
 	private Attribution $attribution;
 
 	/**
+	 * What the site can do, compared run to run.
+	 *
+	 * @var Capabilities|null
+	 */
+	private ?Capabilities $capabilities;
+
+	/**
 	 * The coverage set.
 	 *
 	 * @var Coverage|null
@@ -84,20 +91,22 @@ class Runner implements Service {
 	/**
 	 * Sets up the runner.
 	 *
-	 * @param Settings    $settings    Settings.
-	 * @param Runs        $runs        Storage.
-	 * @param Urls        $urls        Key URLs.
-	 * @param Checker     $checker     The server tier.
-	 * @param Attribution $attribution Error attribution.
-	 * @param Coverage    $coverage    The coverage set, or null to check key URLs only.
+	 * @param Settings     $settings    Settings.
+	 * @param Runs         $runs        Storage.
+	 * @param Urls         $urls        Key URLs.
+	 * @param Checker      $checker     The server tier.
+	 * @param Attribution  $attribution Error attribution.
+	 * @param Coverage     $coverage     The coverage set, or null to check key URLs only.
+	 * @param Capabilities $capabilities What the site can do, or null to skip that check.
 	 */
-	public function __construct( Settings $settings, Runs $runs, Urls $urls, Checker $checker, Attribution $attribution, ?Coverage $coverage = null ) {
-		$this->coverage    = $coverage;
-		$this->settings    = $settings;
-		$this->runs        = $runs;
-		$this->urls        = $urls;
-		$this->checker     = $checker;
-		$this->attribution = $attribution;
+	public function __construct( Settings $settings, Runs $runs, Urls $urls, Checker $checker, Attribution $attribution, ?Coverage $coverage = null, ?Capabilities $capabilities = null ) {
+		$this->coverage     = $coverage;
+		$this->capabilities = $capabilities;
+		$this->settings     = $settings;
+		$this->runs         = $runs;
+		$this->urls         = $urls;
+		$this->checker      = $checker;
+		$this->attribution  = $attribution;
 	}
 
 	/**
@@ -386,6 +395,10 @@ class Runner implements Service {
 		if ( $coverage ) {
 			$context['coverage'] = $coverage;
 		}
+		$capabilities = $this->capabilities ? $this->capabilities->check( $run ) : array();
+		if ( $capabilities ) {
+			$context['capabilities'] = $capabilities;
+		}
 
 		$wants_browser = $this->settings->get( 'browser_tier' ) && $context['browser_urls'] && false !== ( $context['browser'] ?? true );
 		$this->runs->update(
@@ -398,6 +411,55 @@ class Runner implements Service {
 		);
 
 		return $this->evaluate( $id );
+	}
+
+	/**
+	 * Checks the red server results of a finished run once more, after a pause.
+	 * A slow first request after an update (cold OPcache, a restarted PHP
+	 * process, a warming cache) looks like a failure and is not one.
+	 *
+	 * @param array $run A finished run.
+	 * @return bool True when a page is still red, or when there was nothing to check again.
+	 */
+	public function confirm_red( array $run ): bool {
+		$keys = array();
+		foreach ( $this->runs->results( (int) $run['id'], 'server' ) as $result ) {
+			if ( Verdict::RED === ( $result['verdict'] ?? '' ) ) {
+				$keys[] = (string) $result['url_key'];
+			}
+		}
+		$urls = $keys ? $this->urls->pick( $keys ) : array();
+		if ( ! $urls ) {
+			return true;
+		}
+
+		/**
+		 * Filters the pause, in seconds, before red pages are checked again ahead of an automatic action.
+		 *
+		 * @param int   $seconds Default 5, between 0 and 30.
+		 * @param array $run     The red run.
+		 */
+		$pause = (int) apply_filters( 'axle_smoke_test_retry_pause', 5, $run );
+		$pause = max( 0, min( 30, $pause ) );
+		if ( $pause > 0 ) {
+			sleep( $pause );
+		}
+
+		$user_id    = $this->admin_user( $run );
+		$thresholds = Verdict::thresholds( $this->settings );
+		$this->checker->reset();
+		$red = false;
+		foreach ( $urls as $url ) {
+			$result  = $this->checker->check( $url, $user_id );
+			$verdict = Verdict::evaluate( $result, $this->runs->baseline( (string) $result['url_key'], (string) $result['tier'] ), $thresholds );
+			if ( Verdict::RED === $verdict['verdict'] ) {
+				$red = true;
+				break;
+			}
+		}
+		AdminSession::sweep( $user_id );
+
+		return $red;
 	}
 
 	/**
@@ -758,15 +820,26 @@ class Runner implements Service {
 		$verdict = $results ? Verdict::for_run( $run, array_values( $per_url ) ) : '';
 		$items   = (array) ( $run['context']['items'] ?? array() );
 
+		// Pages that are fine but a shortcode, block or route is gone: amber, and blamed on whoever registered it.
+		$capabilities = (array) ( $run['context']['capabilities'] ?? array() );
+		if ( ! empty( $capabilities['lost_total'] ) && empty( $capabilities['accepted'] ) && '' !== $verdict ) {
+			$verdict = Verdict::worst( $verdict, Verdict::AMBER );
+			foreach ( (array) ( $capabilities['sources'] ?? array() ) as $source => $count ) {
+				$sources[ (string) $source ] = ( $sources[ (string) $source ] ?? 0 ) + (int) $count;
+			}
+			arsort( $sources );
+		}
+
 		$summary = array_merge(
 			$run['summary'],
 			array(
-				'counts'      => $counts,
-				'urls'        => count( $per_url ),
-				'tiers'       => array_keys( $tiers ),
-				'sources'     => $sources,
-				'change'      => self::describe_change( $items ),
-				'db_versions' => self::changed_versions( (array) ( $run['context']['versions_before'] ?? array() ) ),
+				'counts'       => $counts,
+				'urls'         => count( $per_url ),
+				'tiers'        => array_keys( $tiers ),
+				'sources'      => $sources,
+				'change'       => self::describe_change( $items ),
+				'db_versions'  => self::changed_versions( (array) ( $run['context']['versions_before'] ?? array() ) ),
+				'capabilities' => array_diff_key( $capabilities, array( 'rewrite' => true ) ),
 			)
 		);
 
