@@ -251,7 +251,7 @@ final class Settings {
 	 * @return int
 	 */
 	public static function filtered_int( string $hook, int $value, int $min, int $max, ...$args ): int {
-		$filtered = apply_filters( 'axle_smoke_test_' . $hook, $value, ...$args );
+		$filtered = apply_filters( 'axle_smoke_test_' . $hook, $value, ...array_values( $args ) );
 
 		return is_numeric( $filtered ) ? max( $min, min( $max, (int) $filtered ) ) : $value;
 	}
