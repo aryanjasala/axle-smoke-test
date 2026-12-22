@@ -47,6 +47,24 @@ add_filter(
 
 add_filter( 'wp_is_application_passwords_available', '__return_true' );
 
+// The same Dashboard on every request. Its widgets, welcome panel and update notice depend on
+// wordpress.org answers and cached feeds, and that alone can halve the text between two runs.
+add_action(
+	'wp_dashboard_setup',
+	function () {
+		$GLOBALS['wp_meta_boxes']['dashboard'] = array();
+		remove_action( 'welcome_panel', 'wp_welcome_panel' );
+	},
+	9999
+);
+add_action(
+	'admin_head',
+	function () {
+		remove_action( 'admin_notices', 'update_nag', 3 );
+		remove_action( 'admin_notices', 'maintenance_nag', 10 );
+	}
+);
+
 // A contact form in the footer while ast_fixture_form is 1: a page that is "fine" until the form goes.
 add_action(
 	'wp_footer',
