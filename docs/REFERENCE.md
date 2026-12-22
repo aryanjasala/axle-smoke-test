@@ -75,17 +75,17 @@ Errors are blamed on a plugin, must-use plugin or theme by file path (PHP) or sc
 
 ### Rollback
 
-Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test/backups/`. Folders over 100 MB are skipped, as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
+Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test-<random>/backups/`. The folder name has 32 random characters, kept in the `axle_smoke_test_store_key` option, so a server that ignores `.htaccess` does not serve a guessable URL. Backups made by older versions are still found in `wp-content/axle-smoke-test/`. Folders over 100 MB or 5000 files are skipped, and so is a backup that takes over 20 seconds to zip (the update goes ahead, and the run says that no backup was made and why), as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
 
 ```nginx
-location ^~ /wp-content/axle-smoke-test/ { deny all; }
+location ~* ^/wp-content/axle-smoke-test(-[A-Za-z0-9]+)?/ { deny all; }
 ```
 
 A red or amber run with a backup of the version before its update offers "Roll back <item> to <version>". It unzips the backup to a temp folder in `wp-content/upgrade`, swaps the folders (the current one comes back if anything fails), clears OPcache for those files in the web server's PHP too (through a one-time loopback, since WP-CLI and cron have their own OPcache), and runs the check again as a `rollback` run.
 
 A rollback puts files back, not the database. The run lists the options ending in `_version` or `_db_version` that changed during the update. Core is never rolled back. While Axle Read-Only Mode has the site's code frozen, rollbacks are refused. A "Content only" freeze leaves plugins and updates open, so rollbacks go on. The `axle_smoke_test_rollback_in_freeze` filter lets a freeze that waits for a green run allow them.
 
-**Auto rollback** (off by default) rolls back after a red run when the errors are blamed on the updated item, or only one item was updated. It never rolls back the run after a rollback.
+**Auto rollback** (off by default) rolls back after a red run only when the errors are blamed on the updated item. Before it acts, it checks the red pages once more after a short pause (5 seconds), so a slow first request after an update does not undo the update. If the pages are fine on the second look, nothing is rolled back and the run says so. An update that nothing blames is never rolled back by itself. It never rolls back the run after a rollback.
 
 The free disk space check looks at the backups folder only. If the plugins folder or `wp-content/upgrade` sits on another disk or quota, an update can still run out of room.
 
@@ -142,8 +142,13 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_alert_message` | `$message, $run` | `subject`, `body`, `lines`, `url` |
 | `axle_smoke_test_webhook_payload` | `$payload, $run, $format` | Generic JSON or a Slack message |
 | `axle_smoke_test_alert_rate_limit` | `$seconds` | 3600 per URL and verdict. 0 alerts every time |
-| `axle_smoke_test_auto_rollback` | `$rollback, $candidate, $run` | The setting (off) and the blame rule |
+| `axle_smoke_test_auto_rollback` | `$rollback, $candidate, $run` | The errors are blamed on the item and still there on a second look. Only runs with the setting on (off by default) get here |
+| `axle_smoke_test_retry_pause` | `$seconds, $run` | 5, between 0 and 30. The pause before red pages are checked again ahead of an automatic rollback |
+| `axle_smoke_test_auto_rollback_skipped` (action) | `$run` | Fires when a red run was green on the second look, so nothing was rolled back |
 | `axle_smoke_test_backup_max_bytes` | `$bytes, $type, $item` | 100 MB |
+| `axle_smoke_test_backup_max_files` | `$count, $type, $item` | 5000 files. A bigger plugin is skipped with a note |
+| `axle_smoke_test_backup_time_budget` | `$seconds, $type, $item` | 20 seconds, 1 to 600. A slower backup is dropped with a note |
+| `axle_smoke_test_backup_failed` (action) | `$type, $item, $error` | Fires when no backup was made before an update. The update goes ahead |
 | `axle_smoke_test_backups_to_keep` | `$count` | 2 per item |
 | `axle_smoke_test_retention_days` | `$days` | 30, from the settings |
 | `axle_smoke_test_retention_runs` | `$runs` | 200, from the settings |

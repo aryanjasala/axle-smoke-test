@@ -29,7 +29,6 @@ final class Fingerprint {
 		}
 
 		$parts = array();
-		wp_clean_plugins_cache( false );
 		foreach ( get_plugins() as $file => $data ) {
 			$path                       = WP_PLUGIN_DIR . '/' . $file;
 			$parts[ 'plugin:' . $file ] = (string) ( $data['Version'] ?? '' ) . '@' . ( file_exists( $path ) ? (int) filemtime( $path ) : 0 );

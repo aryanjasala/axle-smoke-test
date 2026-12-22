@@ -41,7 +41,7 @@ function axle_smoke_test_uninstall_site(): void {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}axle_smoke_runs" );
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}axle_smoke_results" );
 
-	foreach ( array( 'settings', 'urls', 'fingerprint', 'db_version', 'backups', 'alert_log', 'notice', 'rules', 'accepted', 'coverage' ) as $name ) {
+	foreach ( array( 'settings', 'urls', 'fingerprint', 'db_version', 'backups', 'alert_log', 'notice', 'rules', 'accepted', 'coverage', 'store_key' ) as $name ) {
 		delete_option( 'axle_smoke_test_' . $name );
 	}
 	delete_metadata( 'user', 0, 'axle_smoke_test_steps_dismissed', '', true );
@@ -54,6 +54,9 @@ function axle_smoke_test_uninstall_site(): void {
 
 	$uploads = wp_get_upload_dir();
 	axle_smoke_test_uninstall_dir( trailingslashit( $uploads['basedir'] ) . 'axle-smoke-test' );
+	foreach ( (array) glob( trailingslashit( $uploads['basedir'] ) . 'axle-smoke-test-*', GLOB_ONLYDIR ) as $axle_smoke_test_folder ) {
+		axle_smoke_test_uninstall_dir( $axle_smoke_test_folder );
+	}
 }
 
 if ( is_multisite() ) {
@@ -104,6 +107,9 @@ if ( $axle_smoke_test_users ) {
 
 // Shared by every site: the backups folder and the early must-use plugin.
 axle_smoke_test_uninstall_dir( WP_CONTENT_DIR . '/axle-smoke-test' );
+foreach ( (array) glob( WP_CONTENT_DIR . '/axle-smoke-test-*', GLOB_ONLYDIR ) as $axle_smoke_test_folder ) {
+	axle_smoke_test_uninstall_dir( $axle_smoke_test_folder );
+}
 if ( file_exists( WPMU_PLUGIN_DIR . '/axle-smoke-test-early.php' ) ) {
 	wp_delete_file( WPMU_PLUGIN_DIR . '/axle-smoke-test-early.php' );
 }

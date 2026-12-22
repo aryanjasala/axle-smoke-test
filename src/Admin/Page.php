@@ -750,6 +750,13 @@ final class Page implements Service {
 			echo '</ul>';
 		}
 
+		foreach ( (array) ( $run['context']['items'] ?? array() ) as $changed ) {
+			if ( ! empty( $changed['backup_error'] ) ) {
+				/* translators: 1: plugin or theme name, 2: reason. */
+				echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'No backup was made of %1$s before the update, so it cannot be rolled back here. %2$s', 'axle-smoke-test' ), (string) ( $changed['name'] ?? '' ), (string) $changed['backup_error'] ) ) . '</p></div>';
+			}
+		}
+
 		$candidates = 'rollback' === $run['trigger_type'] ? array() : $this->rollback->candidates( $run );
 		$rolled     = wp_list_pluck( (array) ( $summary['rolled_back'] ?? array() ), 'id' );
 		$first      = true;
