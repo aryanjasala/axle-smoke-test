@@ -11,6 +11,7 @@ use AryanX\Axle\SmokeTest\Admin\Display;
 use AryanX\Axle\SmokeTest\Backups;
 use AryanX\Axle\SmokeTest\Capabilities;
 use AryanX\Axle\SmokeTest\Cleanup;
+use AryanX\Axle\SmokeTest\Culprit;
 use AryanX\Axle\SmokeTest\Presets;
 use AryanX\Axle\SmokeTest\RoleUser;
 use AryanX\Axle\SmokeTest\Rollback;
@@ -48,16 +49,25 @@ final class Command {
 	private Cleanup $cleanup;
 
 	/**
+	 * The search for the plugin that broke the site.
+	 *
+	 * @var Culprit
+	 */
+	private Culprit $culprit;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Runner   $runner   The runner.
 	 * @param Rollback $rollback Rollbacks.
 	 * @param Cleanup  $cleanup  The clean-up.
+	 * @param Culprit  $culprit  The search for the plugin that broke the site.
 	 */
-	public function __construct( Runner $runner, Rollback $rollback, Cleanup $cleanup ) {
+	public function __construct( Runner $runner, Rollback $rollback, Cleanup $cleanup, ?Culprit $culprit = null ) {
 		$this->runner   = $runner;
 		$this->rollback = $rollback;
 		$this->cleanup  = $cleanup;
+		$this->culprit  = $culprit ?? new Culprit( $runner, $rollback );
 	}
 
 	/**
@@ -547,6 +557,62 @@ final class Command {
 			'scanning'   => $summary['scanning'] ? 'yes' : 'no',
 		);
 		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), array( $status ), array_keys( $status ) );
+	}
+
+	/**
+	 * Finds which of several updated plugins broke the site, by rolling back half of them at a time.
+	 *
+	 * Puts the old files of half of the updated items back, runs the smoke test
+	 * and keeps the half that holds the culprit, until one is left. Every
+	 * step restores from the backups made before the update. At the end all
+	 * the new versions are back. Needs a red or amber run that updated at
+	 * least two plugins or themes. Assumes one culprit.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <run-id>
+	 * : The red or amber run, or "abort" to stop a search and put the new versions back.
+	 *
+	 * [--yes]
+	 * : Do not ask.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-smoke-test culprit 12 --yes
+	 *     wp axle-smoke-test culprit abort
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function culprit( $args, $assoc_args ): void {
+		if ( 'abort' === ( $args[0] ?? '' ) ) {
+			$state = $this->culprit->abort();
+			if ( is_wp_error( $state ) ) {
+				\WP_CLI::error( $state->get_error_message() );
+			}
+			\WP_CLI::success( 'Stopped. The new versions are back.' );
+			return;
+		}
+
+		$run_id = (int) ( $args[0] ?? 0 );
+		\WP_CLI::confirm( 'This puts old plugin files back and runs the smoke test several times, then puts the new files back. Continue?', $assoc_args );
+		$started = $this->culprit->start( $run_id, 0 );
+		if ( is_wp_error( $started ) ) {
+			\WP_CLI::error( $started->get_error_message() );
+		}
+		$state = $this->culprit->run_all();
+		foreach ( (array) $state['steps'] as $number => $step ) {
+			\WP_CLI::log( sprintf( 'Step %1$d: rolled back %2$s, run #%3$d is %4$s.', $number + 1, implode( ', ', array_map( 'strval', (array) $step['rolled_back'] ) ), (int) $step['run'], (string) $step['verdict'] ) );
+		}
+		if ( 'found' === $state['result'] ) {
+			\WP_CLI::success( sprintf( 'The culprit is %1$s. All new versions are back. Roll it back with: wp axle-smoke-test rollback %2$d --item=%3$s', (string) $state['items'][ $state['culprit'] ]['name'], $run_id, (string) $state['culprit'] ) );
+			return;
+		}
+		if ( 'not_in_batch' === $state['result'] ) {
+			\WP_CLI::warning( 'Rolling back every update did not fix it, so these updates are not the cause. All new versions are back.' );
+			return;
+		}
+		\WP_CLI::error( sprintf( 'Search ended: %1$s. %2$s', (string) $state['result'], (string) $state['error'] ) );
 	}
 
 	/**

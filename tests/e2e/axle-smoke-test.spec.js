@@ -509,6 +509,12 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		setSettings( { capability_diff: false } );
 	} );
 
+	test( 'backups and thumbnails live in folders with a random name', () => {
+		const dir = wpEval( 'echo AryanX\\Axle\\SmokeTest\\Backups::dir();' );
+		expect( dir ).toMatch( /\/axle-smoke-test-[A-Za-z0-9]{32}\/backups$/ );
+		expect( wpEval( 'echo AryanX\\Axle\\SmokeTest\\Storage::thumbs_dir();' ) ).toMatch( /\/axle-smoke-test-[A-Za-z0-9]{32}$/ );
+	} );
+
 	test( 'settings: the webhook URL and basic-auth password are stored encrypted and never shown back', async ( { page } ) => {
 		await page.goto( `${ SCREEN }&tab=settings` );
 		await page.getByLabel( 'Webhook URL' ).fill( 'https://hooks.example.com/services/T000/B000/secret-token' );
@@ -554,11 +560,13 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		setFixture( '1.1' );
 
 		await page.goto( '/wp-admin/index.php' );
+		await expect( page.locator( '.ast-alert-notice' ) ).toHaveCount( 0 );
+		await page.goto( '/wp-admin/plugins.php' );
 		await expect( page.locator( '.ast-alert-notice' ) ).toContainText( 'The last smoke test failed.' );
 		await page.goto( '/wp-admin/site-health.php' );
 		await expect( page.getByRole( 'button', { name: 'Last smoke test failed' } ) ).toBeVisible( { timeout: 30000 } );
 
-		await page.goto( '/wp-admin/index.php' );
+		await page.goto( '/wp-admin/plugins.php' );
 		await page.locator( '.ast-alert-notice' ).getByRole( 'button', { name: 'Dismiss the smoke test notice' } ).click();
 		await expect( page.locator( '.ast-alert-notice' ) ).toHaveCount( 0 );
 		expect( wpStatus( 'option', 'get', 'axle_smoke_test_notice' ).code ).toBe( 1 );
@@ -677,7 +685,7 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		const run = getRun( id );
 		const home = result( run, 'home', 'worker' );
 		expect( home.thumb_path ).toMatch( /\.png$/ );
-		expect( wpEval( `echo file_exists( wp_get_upload_dir()["basedir"] . "/axle-smoke-test/${ home.thumb_path }" ) ? "yes" : "no";` ) ).toBe( 'yes' );
+		expect( wpEval( `echo file_exists( AryanX\\Axle\\SmokeTest\\Storage::thumb_path( "${ home.thumb_path }" ) ) ? "yes" : "no";` ) ).toBe( 'yes' );
 
 		// Only the capability gets the screenshot: as admin through REST, never as a plain file.
 		const nonce = ( await ( await request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text() ).trim();

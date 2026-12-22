@@ -98,7 +98,7 @@ class Cleanup implements Service {
 			foreach ( $ids as $id ) {
 				foreach ( $runs->results( $id ) as $result ) {
 					if ( '' !== $result['thumb_path'] && ! $result['is_baseline'] ) {
-						wp_delete_file( Storage::thumbs_dir() . '/' . basename( $result['thumb_path'] ) );
+						wp_delete_file( Storage::thumb_path( (string) $result['thumb_path'] ) );
 					}
 				}
 			}

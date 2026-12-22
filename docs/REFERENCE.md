@@ -61,6 +61,17 @@ Key URLs miss the page that breaks. A gallery plugin update can break only the p
 - **The card.** The Runs screen says "Checks 38 pages covering 61 block types, 7 shortcodes, 9 templates", when it last scanned, and has a button to scan again. The same line is on each run.
 - **Switch it off** under Settings > Checks > Coverage check.
 
+### Finding the culprit
+
+A batch update turns the run red, no page shows a fatal error and twelve plugins were updated. On a red or amber run that updated at least two plugins or themes with a backup, "Find the culprit" narrows it down:
+
+1. The current files of every updated item are zipped (so every step can be undone). If any of that fails, nothing is changed.
+2. Every update is rolled back and the run is checked. If it is still red, these updates are not the cause and the search ends.
+3. Half of the suspects are rolled back (the rest have their new version) and the run is checked. Green means the culprit is in that half, otherwise in the other. Repeat until one is left: twelve plugins take five checks.
+4. Every new version is put back and the answer is written on the run: "The culprit is X". Roll it back with the normal button.
+
+One step runs per WP-Cron event, or all at once with `wp axle-smoke-test culprit <run-id>`. The state is one option, a search that has not moved for 30 minutes is given up and undone, "Stop the search" (or `culprit abort`) puts the new versions back at once, and only one search runs at a time. Database changes the updates made are not undone or redone, as with any rollback. It assumes one culprit: with two the check stays red until both are rolled back, and the search ends with a wrong answer or "not these updates". The test runs are marked and send no alerts.
+
 ### What the site can do
 
 Every page can be green while an update quietly removes a shortcode, a block, a REST route or a recurring cron event. Each run asks the site, in a clean front-end request, what is registered now: post types, taxonomies, blocks, shortcodes, REST routes and recurring cron hooks (one-off events are left out, they come and go). It compares that with the list from the last run that lost nothing.
@@ -93,17 +104,19 @@ Errors are blamed on a plugin, must-use plugin or theme by file path (PHP) or sc
 
 ### Rollback
 
-Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test/backups/`. Folders over 100 MB are skipped, as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
+Before each plugin or theme update (`upgrader_pre_install`), the current folder is zipped into `wp-content/axle-smoke-test-<random>/backups/`. The folder name has 32 random characters, kept in the `axle_smoke_test_store_key` option, so a server that ignores `.htaccess` does not serve a guessable URL. Backups made by older versions are still found in `wp-content/axle-smoke-test/`. Folders over 100 MB or 5000 files are skipped, and so is a backup that takes over 20 seconds to zip (the update goes ahead, and the run says that no backup was made and why), as is any zip when the disk has less than twice its size plus 50 MB free, the last 2 backups per item are kept, for 14 days, and all backups together stay under 500 MB (the oldest go first). Site Health checks that the newest zip cannot be downloaded from the web. The folder gets an `index.php`, an `.htaccess` deny rule and a `web.config`. On nginx, add:
 
 ```nginx
-location ^~ /wp-content/axle-smoke-test/ { deny all; }
+location ~* ^/wp-content/axle-smoke-test(-[A-Za-z0-9]+)?/ { deny all; }
 ```
 
 A red or amber run with a backup of the version before its update offers "Roll back <item> to <version>". It unzips the backup to a temp folder in `wp-content/upgrade`, swaps the folders (the current one comes back if anything fails), clears OPcache for those files in the web server's PHP too (through a one-time loopback, since WP-CLI and cron have their own OPcache), and runs the check again as a `rollback` run.
 
 A rollback puts files back, not the database. The run lists the options ending in `_version` or `_db_version` that changed during the update. Core is never rolled back. While Axle Read-Only Mode has the site's code frozen, rollbacks are refused. A "Content only" freeze leaves plugins and updates open, so rollbacks go on. The `axle_smoke_test_rollback_in_freeze` filter lets a freeze that waits for a green run allow them.
 
-**Auto rollback** (off by default) rolls back after a red run when the errors are blamed on the updated item, or only one item was updated. It never rolls back the run after a rollback.
+**Auto rollback** (off by default) rolls back after a red run only when the errors are blamed on the updated item. Before it acts, it checks the red pages once more after a short pause (5 seconds), so a slow first request after an update does not undo the update. If the pages are fine on the second look, nothing is rolled back and the run says so. An update that nothing blames is never rolled back by itself. It never rolls back the run after a rollback.
+
+The free disk space check looks at the backups folder only. If the plugins folder or `wp-content/upgrade` sits on another disk or quota, an update can still run out of room.
 
 ### Accepting a baseline
 
@@ -158,7 +171,9 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_alert_message` | `$message, $run` | `subject`, `body`, `lines`, `url` |
 | `axle_smoke_test_webhook_payload` | `$payload, $run, $format` | Generic JSON or a Slack message |
 | `axle_smoke_test_alert_rate_limit` | `$seconds` | 3600 per URL and verdict. 0 alerts every time |
-| `axle_smoke_test_auto_rollback` | `$rollback, $candidate, $run` | The setting (off) and the blame rule |
+| `axle_smoke_test_auto_rollback` | `$rollback, $candidate, $run` | The errors are blamed on the item and still there on a second look. Only runs with the setting on (off by default) get here |
+| `axle_smoke_test_retry_pause` | `$seconds, $run` | 5, between 0 and 30. The pause before red pages are checked again ahead of an automatic rollback |
+| `axle_smoke_test_auto_rollback_skipped` (action) | `$run` | Fires when a red run was green on the second look, so nothing was rolled back |
 | `axle_smoke_test_capability_check` | `$enabled, $run` | The "What the site can do" setting (on) |
 | `axle_smoke_test_capability_types` | `$types` | `post_types`, `taxonomies`, `blocks`, `shortcodes`, `rest_routes`, `cron_hooks` |
 | `axle_smoke_test_capability_snapshot` | `$snapshot` | The list before it is compared: `types`, `owners`, `rewrite` |
@@ -166,6 +181,10 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_shop_product_args` | `$args` | `wc_get_products()` arguments: the cheapest in-stock simple product |
 | `axle_smoke_test_shop_walk` | `$out` | The walk's result before it is stored |
 | `axle_smoke_test_backup_max_bytes` | `$bytes, $type, $item` | 100 MB |
+| `axle_smoke_test_notice_screens` | `$screens` | Plugins, Updates, Themes and the install screens. Where the failed-run notice shows |
+| `axle_smoke_test_backup_max_files` | `$count, $type, $item` | 5000 files. A bigger plugin is skipped with a note |
+| `axle_smoke_test_backup_time_budget` | `$seconds, $type, $item` | 20 seconds, 1 to 600. A slower backup is dropped with a note |
+| `axle_smoke_test_backup_failed` (action) | `$type, $item, $error` | Fires when no backup was made before an update. The update goes ahead |
 | `axle_smoke_test_backups_to_keep` | `$count` | 2 per item |
 | `axle_smoke_test_retention_days` | `$days` | 30, from the settings |
 | `axle_smoke_test_retention_runs` | `$runs` | 200, from the settings |
@@ -215,6 +234,8 @@ add_filter( 'axle_smoke_test_ignored_php_errors', function ( $patterns ) {
 | `axle_smoke_test_baseline_accepted` | `$run, $results, $url_key` | Results became the baseline |
 | `axle_smoke_test_alert_sent` | `$channel, $run, $recipients, $ok` | `notice`, `email` or `webhook` |
 | `axle_smoke_test_backup_created` | `$entry` | A plugin or theme was zipped before an update |
+| `axle_smoke_test_culprit_started` | `$state` | A search for the culprit started |
+| `axle_smoke_test_culprit_finished` | `$state` | The search ended; `result` is `found`, `not_in_batch`, `aborted`, `interrupted` or `failed`, and the new versions are back unless it failed |
 | `axle_smoke_test_capabilities_lost` | `$diff, $run` | A run found registrations the site had before and no longer has |
 | `axle_smoke_test_capabilities_accepted` | `$run` | A person accepted the loss as meant |
 | `axle_smoke_test_capabilities`, `axle_smoke_test_capabilities_pending` options | The last accepted list of what the site can do, and the one a lossy run is waiting to have accepted |
@@ -324,6 +345,7 @@ SITE=https://example.com WP_USER=admin WP_APP_PASSWORD="abcd efgh ijkl mnop qrst
 | `wp axle-smoke-test coverage [status\|rescan] [--format=<f>]` | What the coverage check covers, or a new scan |
 | `wp axle-smoke-test role-checks status\|on [--role=<role>] [--pages=<a,b>]\|off` | Checks pages as a test user with a role |
 | `wp axle-smoke-test baseline accept <run-id> [--url-key=<key>]` | Accepts a run as the baseline, or only the results of one URL |
+| `wp axle-smoke-test culprit <run-id> [--yes]` | Finds which updated plugin broke the site. `culprit abort` stops a search and puts the new versions back |
 | `wp axle-smoke-test capabilities [show\|accept <run-id>] [--format=<f>]` | The counts in the list of what the site can do, or accepts a run's loss as meant |
 | `wp axle-smoke-test rollback <run-id> [--item=<plugin\|theme>] [--yes]` | Rolls back and runs again |
 | `wp axle-smoke-test backups list\|purge [--all]` | Backups |
@@ -362,6 +384,7 @@ wp plugin update --all && wp axle-smoke-test run --reason="$GIT_COMMIT" || exit 
 | `axle_smoke_test_backups` option | The backup index |
 | `axle_smoke_test_alert_log`, `axle_smoke_test_notice` options | Rate limiting, and the run the notice shows |
 | `axle_smoke_test_db_version` option | Table version |
+| `axle_smoke_test_culprit` option | The search for the culprit: items, steps and result |
 | `axle_smoke_test_capabilities`, `axle_smoke_test_capabilities_pending` options | The last accepted list of what the site can do, and the one a lossy run is waiting to have accepted |
 | `wp-content/axle-smoke-test/backups/` | The zips |
 | `uploads/axle-smoke-test/` | Worker screenshots |
@@ -376,5 +399,7 @@ Cron events: `axle_smoke_test_run` (queued runs), `axle_smoke_test_deploy_check`
 - Without the early collector, PHP warnings raised while plugins that load before this one are loading are not seen, only fatal errors. `debug.log` is only read for a request whose collector could not run, since every other request writes to it too.
 - Rollback needs a backup made by this plugin, direct file access, and does not undo database changes.
 - Forms and checkout are loaded, never submitted. The shop walk runs the shop's code and does not click through the pages or run its JavaScript.
+
+- The search for the culprit assumes one culprit, and does not redo database changes.
 - The structure check reads the server's HTML. Elements a script adds later are only seen by the browser tier, and only for the selectors in a page's rules.
 - Loopback requests must work. If the host blocks them, runs fail and show core's loopback test result.
