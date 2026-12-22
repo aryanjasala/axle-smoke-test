@@ -399,7 +399,6 @@ Cron events: `axle_smoke_test_run` (queued runs), `axle_smoke_test_deploy_check`
 - Without the early collector, PHP warnings raised while plugins that load before this one are loading are not seen, only fatal errors. `debug.log` is only read for a request whose collector could not run, since every other request writes to it too.
 - Rollback needs a backup made by this plugin, direct file access, and does not undo database changes.
 - Forms and checkout are loaded, never submitted. The shop walk runs the shop's code and does not click through the pages or run its JavaScript.
-
 - The search for the culprit assumes one culprit, and does not redo database changes.
 - The structure check reads the server's HTML. Elements a script adds later are only seen by the browser tier, and only for the selectors in a page's rules.
 - Loopback requests must work. If the host blocks them, runs fail and show core's loopback test result.
