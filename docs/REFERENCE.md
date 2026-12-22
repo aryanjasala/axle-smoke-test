@@ -21,7 +21,7 @@ The run names the change that started it: "WooCommerce 9.8.1 to 9.9.0", "Theme T
 | `update` | `upgrader_process_complete` for plugins, themes, core and translations, manual or automatic, and `automatic_updates_complete` |
 | `install` | A plugin installed or activated (`activated_plugin`) |
 | `theme` | `switch_theme` |
-| `deploy` | The five-minute check: the version and main-file date of every plugin and theme, `.git/HEAD` and `composer.lock` changed outside WordPress |
+| `deploy` | The five-minute check: the version and main-file date of every plugin and theme, each git checkout (`.git/HEAD`, the branch file a `git pull` moves, and `packed-refs`) and `composer.lock` changed outside WordPress |
 | `manual`, `cli`, `rest`, `schedule`, `rollback` | Run now, `wp axle-smoke-test run`, the REST API or an ability, the optional daily run, and the run after a rollback |
 
 With `DISABLE_WP_CRON`, a queued run starts at the end of the request that caused it, after the response was sent (`fastcgi_finish_request` where PHP-FPM has it). While core's `.maintenance` file exists, a queued run waits.
@@ -189,7 +189,7 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_retention_days` | `$days` | 30, from the settings |
 | `axle_smoke_test_retention_runs` | `$runs` | 200, from the settings |
 | `axle_smoke_test_debounce_seconds` | `$seconds` | 60 |
-| `axle_smoke_test_fingerprint_parts` | `$parts` | Plugin and theme versions with file dates, `.git/HEAD`, `composer.lock`, core version |
+| `axle_smoke_test_fingerprint_parts` | `$parts` | Plugin and theme versions with file dates, each git checkout's `.git/HEAD`, branch file and `packed-refs`, `composer.lock`, core version |
 | `axle_smoke_test_admin_loopback_enabled` | `$enabled` | `true`. `false` checks wp-admin URLs as signed out only |
 | `axle_smoke_test_settle_ms` | `$ms` | 1500: the wait after `load` before the browser tier measures |
 | `axle_smoke_test_triggers` | `$triggers` | `update`, `install`, `theme`, `deploy`, from the settings |
