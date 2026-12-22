@@ -114,7 +114,7 @@ class Capabilities implements Service {
 		}
 		if ( in_array( 'rest_routes', $wanted, true ) && function_exists( 'rest_get_server' ) ) {
 			foreach ( rest_get_server()->get_routes() as $route => $endpoints ) {
-				$first = is_array( $endpoints ) && isset( $endpoints[0]['callback'] ) ? $endpoints[0]['callback'] : null;
+				$first = isset( $endpoints[0]['callback'] ) ? $endpoints[0]['callback'] : null;
 				$add( 'rest_routes', (string) $route, $first ? $owner( $first ) : '' );
 			}
 		}
