@@ -588,21 +588,18 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		expect( ( await client.call( 'POST', '/axle-smoke-test/v1/runs', {} ) ).status ).toBe( 403 );
 		if ( hasAbilities() ) {
 			expect( ( await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/list-runs/run' ) ).status ).toBe( 403 );
-			expect( ( await client.call( 'POST', '/wp-abilities/v1/abilities/axle-smoke-test/run-smoke-test/run', { input: {} } ) ).status ).toBe( 403 );
 		}
 		await client.dispose();
 		wp( 'user', 'delete', 'eddie', '--yes' );
 	} );
 
-	test( 'abilities: run, list, read, list URLs and accept a baseline', async () => {
+	test( 'abilities: list, read and list URLs, all read-only', async () => {
 		test.skip( ! hasAbilities(), 'The Abilities API arrived in WordPress 6.9.' );
 		settleRuns();
 		const client = await appPasswordClient( 'admin', 'e2e abilities' );
-		const run = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-smoke-test/run-smoke-test/run', { input: { urls: [ 'home', 'rest' ] } } );
+		const run = await client.call( 'POST', '/axle-smoke-test/v1/runs', { urls: [ 'home', 'rest' ] } );
 		expect( run.status ).toBe( 200 );
-		expect( run.body ).toMatchObject( { status: 'done', verdict: 'green', trigger_type: 'rest' } );
-		expect( run.body.note ).toContain( 'Server tier only' );
-		expect( run.body.results ).toHaveLength( 2 );
+		expect( run.body ).toMatchObject( { status: 'done', verdict: 'green' } );
 
 		const list = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/list-runs/run?input[limit]=1' );
 		expect( list.body[ 0 ].id ).toBe( run.body.id );
@@ -610,20 +607,12 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		expect( one.body.results.map( ( item ) => item.url_key ) ).toEqual( [ 'home', 'rest' ] );
 		const urls = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/list-urls/run' );
 		expect( urls.body.map( ( url ) => url.key ) ).toContain( 'not-found' );
-		const accepted = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-smoke-test/accept-baseline/run', { input: { id: run.body.id, url_key: 'rest' } } );
-		expect( accepted.body ).toEqual( { accepted: 1 } );
-		expect( sql( `SELECT is_baseline FROM wp_axle_smoke_results WHERE run_id = ${ run.body.id } AND url_key = 'rest'` ).trim() ).toBe( '1' );
-
-		const ruled = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-smoke-test/set-url-rules/run', { input: { key: 'home', must: [ 'header' ], must_not: [ 'Fatal error' ] } } );
-		expect( ruled.body ).toEqual( { must: [ 'header' ], must_not: [ 'Fatal error' ] } );
-		const listed = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/list-urls/run' );
-		expect( listed.body.find( ( url ) => url.key === 'home' ).rules.must ).toEqual( [ 'header' ] );
-		const rest = await client.call( 'POST', '/axle-smoke-test/v1/urls/home/rules', { must: [], must_not: [] } );
-		expect( rest.body ).toEqual( { must: [], must_not: [] } );
 		expect( ( await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/list-suggestions/run' ) ).body ).toEqual( [] );
 
-		const annotations = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/rollback-update' );
-		expect( annotations.body.meta.annotations ).toMatchObject( { destructive: true, readonly: false } );
+		// Nothing that changes the site is offered as an ability.
+		for ( const name of [ 'run-smoke-test', 'accept-baseline', 'rollback-update', 'set-url-rules', 'accept-finding', 'add-suggestions', 'rescan-coverage', 'set-role-checks' ] ) {
+			expect( ( await client.call( 'GET', `/wp-abilities/v1/abilities/axle-smoke-test/${ name }` ) ).status ).toBe( 404 );
+		}
 		await client.dispose();
 	} );
 
@@ -642,12 +631,10 @@ test.describe.serial( 'Axle Smoke Test', () => {
 			const cli = wpStatus( 'axle-smoke-test', 'rollback', String( red.id ), '--yes' );
 			expect( cli.code ).toBe( 1 );
 			expect( cli.out ).toContain( 'read-only mode' );
-			if ( hasAbilities() ) {
-				const client = await appPasswordClient( 'admin', 'e2e rollback' );
-				const refused = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-smoke-test/rollback-update/run', { input: { id: red.id } } );
-				expect( refused.status ).toBeGreaterThanOrEqual( 400 );
-				await client.dispose();
-			}
+			const client = await appPasswordClient( 'admin', 'e2e rollback' );
+			const refused = await client.call( 'POST', `/axle-smoke-test/v1/runs/${ red.id }/rollback`, { item: 'plugin:smoke-fixture' } );
+			expect( refused.status ).toBeGreaterThanOrEqual( 400 );
+			await client.dispose();
 			expect( fixtureVersion() ).toBe( '1.2' );
 		} finally {
 			wp( 'axle-read-only-mode', 'off' );
