@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Collects what changes when code is deployed outside WordPress (git, rsync,
  * a CI pipeline): the version and main-file modification time of every
- * plugin and theme, .git/HEAD and composer.lock.
+ * plugin and theme, each git checkout (HEAD, the branch file, packed-refs)
+ * and composer.lock.
  */
 final class Fingerprint {
 
@@ -33,14 +34,22 @@ final class Fingerprint {
 			$path                       = WP_PLUGIN_DIR . '/' . $file;
 			$parts[ 'plugin:' . $file ] = (string) ( $data['Version'] ?? '' ) . '@' . ( file_exists( $path ) ? (int) filemtime( $path ) : 0 );
 		}
+		$theme_dirs = array();
 		foreach ( wp_get_themes() as $stylesheet => $theme ) {
+			$theme_dirs[ $stylesheet ]       = $theme->get_stylesheet_directory();
 			$path                            = $theme->get_stylesheet_directory() . '/style.css';
 			$parts[ 'theme:' . $stylesheet ] = (string) $theme->get( 'Version' ) . '@' . ( file_exists( $path ) ? (int) filemtime( $path ) : 0 );
 		}
-		foreach ( array( ABSPATH . '.git/HEAD', WP_CONTENT_DIR . '/.git/HEAD', dirname( ABSPATH ) . '/.git/HEAD' ) as $head ) {
-			if ( is_readable( $head ) ) {
-				$parts[ 'git:' . $head ] = (string) md5_file( $head ) . '@' . (int) filemtime( $head );
+		$heads = array( ABSPATH . '.git/HEAD', WP_CONTENT_DIR . '/.git/HEAD', WP_PLUGIN_DIR . '/.git/HEAD', WP_CONTENT_DIR . '/themes/.git/HEAD', dirname( ABSPATH ) . '/.git/HEAD' );
+		foreach ( array_keys( $parts ) as $name ) {
+			if ( 0 === strpos( $name, 'plugin:' ) && false !== strpos( $name, '/' ) ) {
+				$heads[] = WP_PLUGIN_DIR . '/' . dirname( substr( $name, 7 ) ) . '/.git/HEAD';
+			} elseif ( 0 === strpos( $name, 'theme:' ) ) {
+				$heads[] = $theme_dirs[ substr( $name, 6 ) ] . '/.git/HEAD';
 			}
+		}
+		foreach ( array_unique( $heads ) as $head ) {
+			$parts = array_merge( $parts, self::git_parts( $head ) );
 		}
 		foreach ( array( ABSPATH . 'composer.lock', WP_CONTENT_DIR . '/composer.lock', dirname( ABSPATH ) . '/composer.lock' ) as $lock ) {
 			if ( is_readable( $lock ) ) {
@@ -57,6 +66,43 @@ final class Fingerprint {
 		$filtered = (array) apply_filters( 'axle_smoke_test_fingerprint_parts', $parts );
 
 		return array_map( 'strval', $filtered );
+	}
+
+	/**
+	 * What a git checkout looks like now: HEAD and the commit it points at.
+	 * A fast-forward pull leaves .git/HEAD alone (it names a branch) and moves
+	 * the branch file, or packed-refs after a gc, so those count too.
+	 *
+	 * @param string $head Path of a .git/HEAD file.
+	 * @return array<string, string>
+	 */
+	public static function git_parts( string $head ): array {
+		if ( ! is_readable( $head ) ) {
+			return array();
+		}
+		$parts   = array();
+		$lines   = file( $head, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES );
+		$content = trim( $lines ? (string) $lines[0] : '' );
+		$stamp   = static function ( string $path ): string {
+			return (string) md5_file( $path ) . '@' . (int) filemtime( $path );
+		};
+
+		$parts[ 'git:' . $head ] = $stamp( $head );
+		$dir                     = dirname( $head );
+		if ( 0 === strpos( $content, 'ref: ' ) ) {
+			$ref = substr( $content, 5 );
+			if ( false === strpos( $ref, '..' ) ) {
+				$file = $dir . '/' . $ref;
+				if ( is_readable( $file ) ) {
+					$parts[ 'git-ref:' . $file ] = $stamp( $file );
+				}
+			}
+		}
+		if ( is_readable( $dir . '/packed-refs' ) ) {
+			$parts[ 'git-packed:' . $dir ] = $stamp( $dir . '/packed-refs' );
+		}
+
+		return $parts;
 	}
 
 	/**
@@ -124,7 +170,7 @@ final class Fingerprint {
 				$from  = (string) ( $before['core'] ?? '' );
 				$to    = (string) ( $after['core'] ?? '' );
 			} else {
-				$label = 'git' === $type ? __( 'Git checkout', 'axle-smoke-test' ) : __( 'Composer packages', 'axle-smoke-test' );
+				$label = 0 === strpos( $type, 'git' ) ? __( 'Git checkout', 'axle-smoke-test' ) : __( 'Composer packages', 'axle-smoke-test' );
 				$from  = '';
 				$to    = '';
 			}

@@ -22,7 +22,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 
 * After plugin, theme, core and translation updates, manual or automatic.
 * After a plugin is installed or activated, and after a theme switch.
-* After a deploy: every 5 minutes it compares the versions and file dates of every plugin and theme, plus `.git/HEAD` and `composer.lock`. Code changed outside WordPress starts a run too.
+* After a deploy: every 5 minutes it compares the versions and file dates of every plugin and theme, plus every git checkout (`.git/HEAD`, the branch file a pull moves and `packed-refs`) and `composer.lock`. Code changed outside WordPress starts a run too.
 * When you press Run now, from WP-CLI (`wp axle-smoke-test run`, which exits with 1 on red for deploy pipelines), the REST API or an ability.
 * A batch of updates makes one run, 60 seconds after the last change.
 
