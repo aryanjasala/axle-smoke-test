@@ -22,7 +22,7 @@ The run names the change that started it: "WooCommerce 9.8.1 to 9.9.0", "Theme T
 | `install` | A plugin installed or activated (`activated_plugin`) |
 | `theme` | `switch_theme` |
 | `deploy` | The five-minute check: the version and main-file date of every plugin and theme, each git checkout (`.git/HEAD`, the branch file a `git pull` moves, and `packed-refs`) and `composer.lock` changed outside WordPress |
-| `manual`, `cli`, `rest`, `schedule`, `rollback` | Run now, `wp axle-smoke-test run`, the REST API or an ability, the optional daily run, and the run after a rollback |
+| `manual`, `cli`, `rest`, `schedule`, `rollback` | Run now, `wp axle-smoke-test run` or the REST API, the optional daily run, and the run after a rollback |
 
 With `DISABLE_WP_CRON`, a queued run starts at the end of the request that caused it, after the response was sent (`fastcgi_finish_request` where PHP-FPM has it). While core's `.maintenance` file exists, a queued run waits.
 
@@ -36,7 +36,7 @@ wp-admin URLs open as a signed-in user: the admin who pressed Run now, or for cr
 
 At baseline each HTML page gets a fingerprint, read with PHP's DOMDocument (no extra dependency; without the dom extension the older tag counts are used): which of header, nav, main and footer it has, its title and h1, the forms and where each posts (search and login forms are told apart), Add to cart controls, the number of links in the menu, and bucketed counts of links, images and buttons and of the text size. Buckets keep small content changes from flapping the verdict.
 
-Each run compares with the baseline. A landmark, a form, an Add to cart control or the menu that disappeared is **red**, in words: "The page no longer has a form. It had 1." A count or the text that fell by more than half is **amber**. Each finding has a signature and can be accepted on its own (button, WP-CLI or ability): later runs stop reporting it for that URL until the URL gets a new baseline. Accepting the last open finding makes the page the new baseline, and Undo puts the old one back.
+Each run compares with the baseline. A landmark, a form, an Add to cart control or the menu that disappeared is **red**, in words: "The page no longer has a form. It had 1." A count or the text that fell by more than half is **amber**. Each finding has a signature and can be accepted on its own (button, WP-CLI or REST API): later runs stop reporting it for that URL until the URL gets a new baseline. Accepting the last open finding makes the page the new baseline, and Undo puts the old one back.
 
 Per URL you can add rules, one per line, under Settings. A rule is plain text (matched in the visible text, ignoring case) or a simple CSS selector: it starts with `.`, `#` or `[`, is a tag name such as `form` or `footer`, or starts with `css:`. Selectors support tags, `#id`, `.class`, `[attr]`, `[attr=value]`, `[attr*=value]`, `[attr^=value]`, `[attr$=value]`, descendant and child combinators and comma lists. Start a rule with `text:` to force text, for example `text:[woocommerce_cart]`. A page that breaks a rule is red, from the first run. The browser tier also checks that each required selector is visible.
 
@@ -140,7 +140,7 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 
 | Filter | Arguments | Default |
 | --- | --- | --- |
-| `axle_smoke_test_capability` | `$capability` | `update_plugins`. Needed for the screen, the REST API, the abilities and the panel. A rollback also needs `update_plugins` for a plugin or `update_themes` for a theme |
+| `axle_smoke_test_capability` | `$capability` | `update_plugins`. Needed for the screen, the REST API, the read-only abilities and the panel. A rollback also needs `update_plugins` for a plugin or `update_themes` for a theme |
 | `axle_smoke_test_rollback_capability` | `$capability, $candidate` | `update_plugins` or `update_themes` |
 | `axle_smoke_test_rollback_in_freeze` | `$allowed, $state` | `false`. Return true to allow a rollback while Read-Only Mode freezes code |
 | `axle_smoke_test_unacceptable_codes` | `$codes, $result` | `fatal`, `status`, `critical_error`, `no_response`: finding codes that keep a page from becoming the baseline |
@@ -281,22 +281,16 @@ wp.hooks.addFilter( 'axleSmokeTest.ignoredJsErrors', 'my-site', ( patterns ) => 
 
 ## Abilities (WordPress 6.9+)
 
-| Ability | Annotations | What it does |
-| --- | --- | --- |
-| `axle-smoke-test/run-smoke-test` | write | Runs the server tier now and returns the run. Says in `note` that the browser tier is not part of it |
-| `axle-smoke-test/list-runs` | readonly | Runs, newest first. Input: `verdict`, `limit` |
-| `axle-smoke-test/get-run` | readonly | One run with every result and reason |
-| `axle-smoke-test/list-urls` | readonly | The key URLs |
-| `axle-smoke-test/accept-baseline` | idempotent | A run, or one URL of it, becomes the baseline |
-| `axle-smoke-test/set-url-rules` | idempotent | Replaces the must and must_not rules of a URL |
-| `axle-smoke-test/accept-finding` | idempotent | Accepts one finding of a URL (or takes it back with `accept: false`) |
-| `axle-smoke-test/list-suggestions` | readonly | Shop and language pages not on the list yet |
-| `axle-smoke-test/add-suggestions` | write | Adds suggested pages with their rules |
-| `axle-smoke-test/get-coverage` | readonly | Pages, block types, shortcodes and templates the coverage check covers, and when it last scanned |
-| `axle-smoke-test/rescan-coverage` | idempotent | Starts a background scan of the content. Changes nothing on the site |
-| `axle-smoke-test/get-role-checks` | readonly | Whether pages are checked as a role, which role and pages |
-| `axle-smoke-test/set-role-checks` | idempotent | Switches checks as a role on or off. Also needs the permission to create users and to give the role |
-| `axle-smoke-test/rollback-update` | destructive | Rolls back an item of a run. Refused without a backup, for core, and during a Read-Only Mode freeze |
+Read-only. Nothing that changes the site is offered as an ability: running a check, accepting a baseline, editing rules and rolling back stay on the screen, in WP-CLI and in the REST API.
+
+| Ability | What it does |
+| --- | --- |
+| `axle-smoke-test/list-runs` | Runs, newest first. Input: `verdict`, `limit` |
+| `axle-smoke-test/get-run` | One run with every result and reason |
+| `axle-smoke-test/list-urls` | The key URLs |
+| `axle-smoke-test/list-suggestions` | Shop and language pages not on the list yet |
+| `axle-smoke-test/get-coverage` | Pages, block types, shortcodes and templates the coverage check covers, and when it last scanned |
+| `axle-smoke-test/get-role-checks` | Whether pages are checked as a role, which role and pages |
 
 All need the `axle_smoke_test_capability` capability.
 
