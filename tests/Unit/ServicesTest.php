@@ -15,7 +15,6 @@ use AryanX\Axle\SmokeTest\Browser\Injector;
 use AryanX\Axle\SmokeTest\Checker;
 use AryanX\Axle\SmokeTest\Cleanup;
 use AryanX\Axle\SmokeTest\Privacy;
-use AryanX\Axle\SmokeTest\Rollback;
 use AryanX\Axle\SmokeTest\Runner;
 use AryanX\Axle\SmokeTest\Settings;
 use AryanX\Axle\SmokeTest\Urls;
@@ -144,19 +143,18 @@ final class ServicesTest extends SmokeTestCase {
 		$this->assertSame( 'ops@example.com', $settings->get( 'emails' ) );
 	}
 
-	public function test_abilities_register_with_annotations_and_the_capability(): void {
+	public function test_abilities_are_read_only_and_need_the_capability(): void {
 		$registered = array();
 		Functions\when( 'wp_register_ability' )->alias(
 			static function ( $name, $args ) use ( &$registered ) {
 				$registered[ $name ] = $args;
 			}
 		);
-		$runner    = $this->runner();
-		$abilities = new Abilities( $runner, new Rollback( new Settings(), $runner ) );
+		$abilities = new Abilities( $this->runner() );
 		$abilities->register_abilities();
 
 		$this->assertSame(
-			array( 'run-smoke-test', 'list-runs', 'get-run', 'list-urls', 'accept-baseline', 'rollback-update', 'set-url-rules', 'accept-finding', 'list-suggestions', 'add-suggestions', 'get-coverage', 'rescan-coverage', 'get-role-checks', 'set-role-checks' ),
+			array( 'list-runs', 'get-run', 'list-urls', 'list-suggestions', 'get-coverage', 'get-role-checks' ),
 			array_map(
 				static function ( $name ) {
 					return substr( $name, strlen( 'axle-smoke-test/' ) );
@@ -164,16 +162,11 @@ final class ServicesTest extends SmokeTestCase {
 				array_keys( $registered )
 			)
 		);
-		$this->assertTrue( $registered['axle-smoke-test/list-runs']['meta']['annotations']['readonly'] );
-		$this->assertTrue( $registered['axle-smoke-test/rollback-update']['meta']['annotations']['destructive'] );
-		$this->assertTrue( $registered['axle-smoke-test/accept-baseline']['meta']['annotations']['idempotent'] );
-		$this->assertTrue( $registered['axle-smoke-test/set-url-rules']['meta']['annotations']['idempotent'] );
-		$this->assertTrue( $registered['axle-smoke-test/list-suggestions']['meta']['annotations']['readonly'] );
-		$this->assertTrue( $registered['axle-smoke-test/get-coverage']['meta']['annotations']['readonly'] );
-		$this->assertFalse( $registered['axle-smoke-test/rescan-coverage']['meta']['annotations']['readonly'] );
-		$this->assertFalse( $registered['axle-smoke-test/add-suggestions']['meta']['annotations']['destructive'] );
-		$this->assertFalse( $registered['axle-smoke-test/run-smoke-test']['meta']['annotations']['readonly'] );
-		$this->assertTrue( $registered['axle-smoke-test/run-smoke-test']['meta']['mcp']['public'] );
+		foreach ( $registered as $name => $args ) {
+			$this->assertTrue( $args['meta']['annotations']['readonly'], $name );
+			$this->assertTrue( $args['meta']['mcp']['public'], $name );
+			$this->assertSame( array( $abilities, 'can' ), $args['permission_callback'], $name );
+		}
 
 		$this->assertTrue( $abilities->can() );
 		$this->caps = array();

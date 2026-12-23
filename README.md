@@ -33,7 +33,7 @@ An update or a deploy breaks checkout, wp-admin or a page template, and the firs
 
 ## Features
 
-- Runs by itself after plugin, theme, core and translation updates (manual or automatic), plugin installs and activations, theme switches and deploys (a five-minute code fingerprint check). Also on demand, from WP-CLI with an exit code for pipelines, the REST API and abilities
+- Runs by itself after plugin, theme, core and translation updates (manual or automatic), plugin installs and activations, theme switches and deploys (a five-minute code fingerprint check). Also on demand, from WP-CLI with an exit code for pipelines, the REST API
 - Server checks of each key URL: expected status, fatal errors (core's own scrape check), PHP warnings, the critical error page, blank pages, missing scripts and stylesheets, a header, form or Add to cart button that went missing, your own must-contain rules, and text changes. wp-admin screens open as a signed-in admin with a single-use, 60-second login
 - Browser checks in a hidden frame of an admin's browser: JavaScript errors, failed files and images, and where the landmarks sit. Cron runs wait for the next admin page view
 - Red, amber, green against a baseline, with every error blamed on the plugin or theme it came from. Accept a run as the new baseline after a redesign
@@ -50,7 +50,7 @@ An update or a deploy breaks checkout, wp-admin or a page template, and the firs
 - Alerts by email, webhook (JSON or Slack), admin notice and Site Health, rate-limited per page
 - Works with the Axle family: Activity Log with Undo logs runs, Update Rehearsal is suggested for the next update, Axle Read-Only Mode blocks rollbacks during a freeze
 - An external worker contract for real screenshots from your own machine or CI, with a reference Playwright script
-- Privacy export and erase, no page contents stored, secrets encrypted, WP-CLI for everything, abilities, and multisite
+- Privacy export and erase, no page contents stored, secrets encrypted, WP-CLI for everything, read-only abilities, and multisite
 
 ## Install
 
@@ -101,7 +101,7 @@ wp axle-smoke-test rollback 12 --yes
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | Tiers, triggers, key URLs, verdicts, baselines, rollback, alerts, hooks, abilities, REST API and the worker, WP-CLI, security and data |
+| [Reference](docs/REFERENCE.md) | Tiers, triggers, key URLs, verdicts, baselines, rollback, alerts, hooks, read-only abilities, REST API and the worker, WP-CLI, security and data |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |

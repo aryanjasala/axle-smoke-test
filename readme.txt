@@ -23,7 +23,7 @@ Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
 * After plugin, theme, core and translation updates, manual or automatic.
 * After a plugin is installed or activated, and after a theme switch.
 * After a deploy: every 5 minutes it compares the versions and file dates of every plugin and theme, plus every git checkout (`.git/HEAD`, the branch file a pull moves and `packed-refs`) and `composer.lock`. Code changed outside WordPress starts a run too.
-* When you press Run now, from WP-CLI (`wp axle-smoke-test run`, which exits with 1 on red for deploy pipelines), the REST API or an ability.
+* When you press Run now, from WP-CLI (`wp axle-smoke-test run`, which exits with 1 on red for deploy pipelines), or the REST API.
 * A batch of updates makes one run, 60 seconds after the last change.
 
 **What it checks, from the server:**
@@ -95,11 +95,11 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 = For developers =
 
-Every default, limit, list and message has a filter, and every step fires an action: `axle_smoke_test_run_finished`, `axle_smoke_test_rolled_back`, `axle_smoke_test_verdict` and many more. The browser runner has `wp.hooks` filters and actions too. There are abilities for agents (WordPress 6.9+) and a REST contract for an external worker, for real screenshots from your own machine or CI. The full list is in [the reference](https://github.com/aryanjasala/axle-smoke-test/blob/main/docs/REFERENCE.md).
+Every default, limit, list and message has a filter, and every step fires an action: `axle_smoke_test_run_finished`, `axle_smoke_test_rolled_back`, `axle_smoke_test_verdict` and many more. The browser runner has `wp.hooks` filters and actions too. There are read-only abilities for agents (WordPress 6.9+) to read runs and results and a REST contract for an external worker, for real screenshots from your own machine or CI. The full list is in [the reference](https://github.com/aryanjasala/axle-smoke-test/blob/main/docs/REFERENCE.md).
 
 = Why WordPress 6.6 =
 
-6.6 added the rollback of failed automatic plugin updates, which uses the same fatal error check. From 6.6 the plugin works next to it instead of against it. The abilities need 6.9 and are only added there.
+6.6 added the rollback of failed automatic plugin updates, which uses the same fatal error check. From 6.6 the plugin works next to it instead of against it. The read-only abilities need 6.9 and are only added there.
 
 == Privacy ==
 

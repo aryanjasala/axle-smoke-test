@@ -180,7 +180,7 @@ final class Plugin {
 			new Network(),
 			new SiteHealth( $this->runs ),
 			new Privacy( $this->runs, $this->settings ),
-			new Abilities( $this->runner, $this->rollback ),
+			new Abilities( $this->runner ),
 		);
 
 		foreach ( $services as $service ) {
