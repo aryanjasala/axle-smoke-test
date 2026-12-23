@@ -206,7 +206,11 @@ final class Command {
 				'green'   => (int) ( $counts['green'] ?? 0 ),
 			);
 		}
-		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'id', 'created', 'trigger', 'change', 'status', 'verdict', 'red', 'amber', 'green' ) );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'ids' === $format ) {
+			$rows = array_column( $rows, 'id' );
+		}
+		\WP_CLI\Utils\format_items( $format, $rows, array( 'id', 'created', 'trigger', 'change', 'status', 'verdict', 'red', 'amber', 'green' ) );
 	}
 
 	/**

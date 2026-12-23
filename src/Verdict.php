@@ -318,7 +318,7 @@ final class Verdict {
 
 			$before = (array) ( $baseline['text_fingerprint'] ?? array() );
 			$after  = (array) ( $result['text_fingerprint'] ?? array() );
-			if ( $before && $after ) {
+			if ( $before && $after && (string) ( $meta['text_scope'] ?? '' ) === (string) ( $base_meta['text_scope'] ?? '' ) ) {
 				$changed = 1 - Analyzer::similarity( $after, $before );
 				if ( $changed > $thresholds['text'] ) {
 					$reasons[] = self::reason(
