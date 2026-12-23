@@ -206,7 +206,7 @@ final class Page implements Service {
 		echo '<div class="wrap axle-ui ast-wrap">';
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Smoke Test', 'axle-smoke-test' ) . '</h1>';
 		if ( $latest ) {
-			echo '<span class="axle-status">' . Display::badge( (string) $latest['verdict'], (string) $latest['status'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<span class="axle-status">' . wp_kses( Display::badge( (string) $latest['verdict'], (string) $latest['status'] ), Display::allowed_html() ) . '</span>';
 		}
 		echo '<hr class="wp-header-end">';
 		$this->messages();
@@ -392,10 +392,10 @@ final class Page implements Service {
 			echo '<tr>';
 			/* translators: %d: run ID. */
 			echo '<td><a class="row-title" href="' . esc_url( self::url( array( 'run' => $run['id'] ) ) ) . '">' . esc_html( sprintf( __( 'Run #%d', 'axle-smoke-test' ), $run['id'] ) ) . '</a></td>';
-			echo '<td>' . Display::time( (string) $run['created_gmt'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<td>' . wp_kses( Display::time( (string) $run['created_gmt'] ), Display::allowed_html() ) . '</td>';
 			echo '<td>' . esc_html( Display::trigger( (string) $run['trigger_type'] ) ) . '</td>';
 			echo '<td>' . esc_html( Display::change( $run ) ) . '</td>';
-			echo '<td>' . Display::badge( (string) $run['verdict'], (string) $run['status'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<td>' . wp_kses( Display::badge( (string) $run['verdict'], (string) $run['status'] ), Display::allowed_html() ) . '</td>';
 			echo '<td>' . ( $counts ? esc_html( (int) ( $counts['red'] ?? 0 ) . ' / ' . (int) ( $counts['amber'] ?? 0 ) . ' / ' . (int) ( $counts['green'] ?? 0 ) ) : '' ) . '</td>';
 			echo '<td>' . esc_html( Display::duration( (int) ( $run['context']['duration_ms'] ?? 0 ) ) ) . '</td>';
 			echo '</tr>';
@@ -492,9 +492,9 @@ final class Page implements Service {
 		$this->stats( $counts );
 
 		echo '<section class="axle-card ast-latest" aria-labelledby="ast-latest-title">';
-		echo '<div class="axle-card__head"><h2 class="axle-card__title" id="ast-latest-title">' . esc_html__( 'Latest run', 'axle-smoke-test' ) . '</h2>' . Display::badge( (string) $run['verdict'], (string) $run['status'] ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+		echo '<div class="axle-card__head"><h2 class="axle-card__title" id="ast-latest-title">' . esc_html__( 'Latest run', 'axle-smoke-test' ) . '</h2>' . wp_kses( Display::badge( (string) $run['verdict'], (string) $run['status'] ), Display::allowed_html() ) . '</div>';
 		echo '<dl class="axle-facts">';
-		echo '<dt>' . esc_html__( 'When', 'axle-smoke-test' ) . '</dt><dd>' . Display::time( (string) $run['created_gmt'] ) . '</dd>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+		echo '<dt>' . esc_html__( 'When', 'axle-smoke-test' ) . '</dt><dd>' . wp_kses( Display::time( (string) $run['created_gmt'] ), Display::allowed_html() ) . '</dd>';
 		echo '<dt>' . esc_html__( 'Trigger', 'axle-smoke-test' ) . '</dt><dd>' . esc_html( Display::trigger( (string) $run['trigger_type'] ) ) . '</dd>';
 		$change = Display::change( $run );
 		if ( '' !== $change ) {
@@ -528,7 +528,7 @@ final class Page implements Service {
 			echo esc_html__( 'Scanning your content in the background. The numbers update when it finishes.', 'axle-smoke-test' );
 		} elseif ( $summary['scanned'] > 0 ) {
 			/* translators: %s: time of the last scan, such as "5 minutes ago". */
-			echo esc_html__( 'The newest published page for each one, after the key URLs.', 'axle-smoke-test' ) . ' ' . esc_html__( 'Last scanned', 'axle-smoke-test' ) . ' ' . AxleUi::relative_time( (int) $summary['scanned'] ) . '.'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+			echo esc_html__( 'The newest published page for each one, after the key URLs.', 'axle-smoke-test' ) . ' ' . esc_html__( 'Last scanned', 'axle-smoke-test' ) . ' ' . wp_kses( AxleUi::relative_time( (int) $summary['scanned'] ), Display::allowed_html() ) . '.';
 		} else {
 			echo esc_html__( 'The first scan starts in the background.', 'axle-smoke-test' );
 		}
@@ -619,10 +619,10 @@ final class Page implements Service {
 
 		echo '<section class="axle-card" aria-labelledby="ast-run-title">';
 		/* translators: %d: run ID. */
-		echo '<div class="axle-card__head"><h2 class="axle-card__title ast-run-title" id="ast-run-title">' . esc_html( sprintf( __( 'Run #%d', 'axle-smoke-test' ), $run_id ) ) . ' ' . Display::badge( (string) $run['verdict'], (string) $run['status'] ) . '</h2></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+		echo '<div class="axle-card__head"><h2 class="axle-card__title ast-run-title" id="ast-run-title">' . esc_html( sprintf( __( 'Run #%d', 'axle-smoke-test' ), $run_id ) ) . ' ' . wp_kses( Display::badge( (string) $run['verdict'], (string) $run['status'] ), Display::allowed_html() ) . '</h2></div>';
 
 		echo '<dl class="axle-facts">';
-		echo '<dt>' . esc_html__( 'Started', 'axle-smoke-test' ) . '</dt><dd>' . Display::time( (string) $run['created_gmt'] ) . '</dd>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+		echo '<dt>' . esc_html__( 'Started', 'axle-smoke-test' ) . '</dt><dd>' . wp_kses( Display::time( (string) $run['created_gmt'] ), Display::allowed_html() ) . '</dd>';
 		echo '<dt>' . esc_html__( 'Trigger', 'axle-smoke-test' ) . '</dt><dd>' . esc_html( Display::trigger( (string) $run['trigger_type'] ) ) . '</dd>';
 		$change = Display::change( $run );
 		if ( '' !== $change ) {
@@ -766,7 +766,11 @@ final class Page implements Service {
 				echo '<p>' . esc_html__( 'The search was stopped. All the new versions are back.', 'axle-smoke-test' ) . '</p>';
 			}
 			if ( $names ) {
-				echo '<ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', $names ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Every item is escaped above.
+				echo '<ul class="ul-disc">';
+				foreach ( $names as $name ) {
+					echo '<li>' . esc_html( $name ) . '</li>';
+				}
+				echo '</ul>';
 			}
 			if ( 'failed' === $state['result'] ) {
 				return;
@@ -864,7 +868,7 @@ final class Page implements Service {
 			$count  = count( $group['pages'] );
 			$source = '' !== $group['source'] && 'unknown' !== $group['source'] ? ' (' . Display::source( $group['source'] ) . ')' : '';
 			echo '<details class="ast-finding ast-finding-' . esc_attr( $group['level'] ) . '"><summary>';
-			echo Display::badge( $group['level'] ) . ' <strong class="ast-finding-count">' . esc_html( self::finding_headline( $group['code'], $count ) ) . '</strong>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo wp_kses( Display::badge( $group['level'] ), Display::allowed_html() ) . ' <strong class="ast-finding-count">' . esc_html( self::finding_headline( $group['code'], $count ) ) . '</strong>';
 			echo '</summary>';
 			echo '<p class="ast-finding-message">' . esc_html( $group['message'] . $source ) . '</p>';
 			echo '<ul class="ul-disc">';
@@ -1023,7 +1027,7 @@ final class Page implements Service {
 			echo '<tr class="ast-result ast-result-' . esc_attr( (string) $result['verdict'] ) . '" data-url-key="' . esc_attr( (string) $result['url_key'] ) . '" data-tier="' . esc_attr( (string) $result['tier'] ) . '">';
 			echo '<th scope="row"><strong>' . esc_html( $label ) . '</strong><br><a class="ast-url" href="' . esc_url( (string) $result['url'] ) . '">' . esc_html( (string) wp_parse_url( (string) $result['url'], PHP_URL_PATH ) ) . '</a></th>';
 			echo '<td>' . esc_html( $tiers[ $result['tier'] ] ?? $result['tier'] ) . '</td>';
-			echo '<td>' . Display::badge( (string) $result['verdict'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<td>' . wp_kses( Display::badge( (string) $result['verdict'] ), Display::allowed_html() ) . '</td>';
 			if ( 'server' === $result['tier'] ) {
 				$before = isset( $meta['baseline_status'] ) ? (string) (int) $meta['baseline_status'] : '-';
 				$after  = $result['http_status'] ? (string) $result['http_status'] : '-';
@@ -1045,7 +1049,7 @@ final class Page implements Service {
 					$shared_on = $shared[ (string) ( $reason['code'] ?? '' ) . '|' . (string) $reason['message'] ] ?? 0;
 					/* translators: 1: kind of problem, such as "fatal error", 2: number of pages. */
 					$text = $shared_on ? sprintf( __( 'Same as the finding above: %s', 'axle-smoke-test' ), self::finding_headline( (string) ( $reason['code'] ?? '' ), $shared_on ) ) : (string) $reason['message'] . $source;
-					echo '<li class="ast-reason">' . Display::badge( (string) $reason['level'] ) . ' ' . esc_html( $text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+					echo '<li class="ast-reason">' . wp_kses( Display::badge( (string) $reason['level'] ), Display::allowed_html() ) . ' ' . esc_html( $text );
 					if ( ! empty( $reason['acceptable'] ) && ! empty( $reason['sig'] ) ) {
 						self::confirm_button(
 							'accept_finding',
