@@ -226,6 +226,11 @@ class Rollback implements Service {
 	 * @return true|\WP_Error
 	 */
 	public function restore( array $candidate ) {
+		// WP-Cron and the REST API do not load it, and it must be there before any folder moves.
+		if ( ! function_exists( 'wp_clean_plugins_cache' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
 		$fs = Storage::fs();
 		if ( ! $fs ) {
 			return new \WP_Error( 'axle_smoke_test_no_fs', __( 'WordPress cannot write files directly on this server, so it cannot roll back. Restore the backup zip by hand.', 'axle-smoke-test' ) );
