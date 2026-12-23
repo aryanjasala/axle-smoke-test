@@ -1155,15 +1155,15 @@ final class Page implements Service {
 	}
 
 	/**
-	 * Checks the nonce and capability of a form.
+	 * Checks the nonce, then the capability, of a form.
 	 *
 	 * @param string $action Action name without the prefix.
 	 */
 	private function verify( string $action ): void {
+		check_admin_referer( 'axle_smoke_test_' . $action );
 		if ( ! current_user_can( Settings::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to use the smoke test.', 'axle-smoke-test' ), '', array( 'response' => 403 ) );
 		}
-		check_admin_referer( 'axle_smoke_test_' . $action );
 	}
 
 	/**
