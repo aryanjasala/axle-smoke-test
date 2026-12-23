@@ -35,6 +35,7 @@ abstract class SmokeTestCase extends TestCase {
 		\WP_Session_Tokens::$sessions  = array();
 		\WP_Theme::$themes             = array();
 
+		Functions\when( 'wp_get_upload_dir' )->justReturn( array( 'basedir' => WP_CONTENT_DIR . '/uploads' ) );
 		Functions\when( 'get_transient' )->alias(
 			function ( $key ) {
 				return $this->transients[ $key ] ?? false;
