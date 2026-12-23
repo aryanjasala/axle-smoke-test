@@ -87,6 +87,8 @@ A rollback puts files back, not the database. The run lists the options ending i
 
 **Auto rollback** (off by default) rolls back after a red run only when the errors are blamed on the updated item. Before it acts, it checks the red pages once more after a short pause (5 seconds), so a slow first request after an update does not undo the update. If the pages are fine on the second look, nothing is rolled back and the run says so. An update that nothing blames is never rolled back by itself. It never rolls back the run after a rollback.
 
+The free disk space check looks at the backups folder only. If the plugins folder or `wp-content/upgrade` sits on another disk or quota, an update can still run out of room.
+
 ### Accepting a baseline
 
 "Accept" makes a page as it is in a run the baseline that later runs compare with. A page that failed on status, a fatal error, the critical error screen or no answer is never accepted: it shows "Failed, so it cannot be the baseline", and accepting a whole run leaves it out. Accepting can be undone right after, from the notice, and the old baseline and the findings accepted against it are back in force.
