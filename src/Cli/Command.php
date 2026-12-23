@@ -131,10 +131,13 @@ final class Command {
 			\WP_CLI::error( $run->get_error_message() );
 		}
 
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
 		if ( $wait && 'waiting_browser' === $run['status'] ) {
 			$timeout  = max( 1, (int) ( $assoc_args['timeout'] ?? 300 ) );
 			$deadline = time() + $timeout;
-			\WP_CLI::log( 'Waiting for the browser tier: open any wp-admin page as an administrator.' );
+			if ( 'table' === $format ) {
+				\WP_CLI::log( 'Waiting for the browser tier: open any wp-admin page as an administrator.' );
+			}
 			while ( time() < $deadline ) {
 				sleep( 5 );
 				$fresh = $this->runner->runs()->get( (int) $run['id'] );
@@ -148,7 +151,7 @@ final class Command {
 			}
 		}
 
-		$this->print_run( $run, (string) ( $assoc_args['format'] ?? 'table' ) );
+		$this->print_run( $run, $format );
 		$verdict = (string) $run['verdict'];
 		if ( 'failed' === $run['status'] ) {
 			\WP_CLI::error( 'The smoke test could not run: ' . (string) ( $run['summary']['error'] ?? '' ) );
@@ -156,7 +159,10 @@ final class Command {
 		if ( Verdict::RED === $verdict ) {
 			\WP_CLI::halt( 1 );
 		}
-		\WP_CLI::success( 'Smoke test ' . ( '' !== $verdict ? $verdict : 'finished' ) . '.' );
+		// Nothing may follow the JSON or YAML a script reads.
+		if ( 'table' === $format ) {
+			\WP_CLI::success( 'Smoke test ' . ( '' !== $verdict ? $verdict : 'finished' ) . '.' );
+		}
 	}
 
 	/**
