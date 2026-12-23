@@ -217,6 +217,7 @@ class Checker {
 				$result['text_fingerprint']       = $signals['fingerprint'];
 				$result['landmarks']              = $signals['landmarks'];
 				$result['meta']['text_bytes']     = $signals['text_bytes'];
+				$result['meta']['text_scope']     = $signals['text_scope'];
 				$result['meta']['critical_error'] = $signals['critical_error'];
 				$result['meta']['title']          = $signals['title'];
 				if ( $status < 400 ) {
