@@ -598,12 +598,12 @@ test.describe.serial( 'Axle Smoke Test', () => {
 		settleRuns();
 		const client = await appPasswordClient( 'admin', 'e2e abilities' );
 		const run = await client.call( 'POST', '/axle-smoke-test/v1/runs', { urls: [ 'home', 'rest' ] } );
-		expect( run.status ).toBe( 200 );
-		expect( run.body ).toMatchObject( { status: 'done', verdict: 'green' } );
+		expect( run.status ).toBe( 201 );
+		expect( run.body.run ).toMatchObject( { status: 'done', verdict: 'green' } );
 
 		const list = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/list-runs/run?input[limit]=1' );
-		expect( list.body[ 0 ].id ).toBe( run.body.id );
-		const one = await client.call( 'GET', `/wp-abilities/v1/abilities/axle-smoke-test/get-run/run?input[id]=${ run.body.id }` );
+		expect( list.body[ 0 ].id ).toBe( run.body.run.id );
+		const one = await client.call( 'GET', `/wp-abilities/v1/abilities/axle-smoke-test/get-run/run?input[id]=${ run.body.run.id }` );
 		expect( one.body.results.map( ( item ) => item.url_key ) ).toEqual( [ 'home', 'rest' ] );
 		const urls = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-smoke-test/list-urls/run' );
 		expect( urls.body.map( ( url ) => url.key ) ).toContain( 'not-found' );
