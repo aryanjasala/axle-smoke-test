@@ -146,6 +146,7 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_retry_pause` | `$seconds, $run` | 5, between 0 and 30. The pause before red pages are checked again ahead of an automatic rollback |
 | `axle_smoke_test_auto_rollback_skipped` (action) | `$run` | Fires when a red run was green on the second look, so nothing was rolled back |
 | `axle_smoke_test_backup_max_bytes` | `$bytes, $type, $item` | 100 MB |
+| `axle_smoke_test_notice_screens` | `$screens` | Plugins, Updates, Themes and the install screens. Where the failed-run notice shows |
 | `axle_smoke_test_backup_max_files` | `$count, $type, $item` | 5000 files. A bigger plugin is skipped with a note |
 | `axle_smoke_test_backup_time_budget` | `$seconds, $type, $item` | 20 seconds, 1 to 600. A slower backup is dropped with a note |
 | `axle_smoke_test_backup_failed` (action) | `$type, $item, $error` | Fires when no backup was made before an update. The update goes ahead |
