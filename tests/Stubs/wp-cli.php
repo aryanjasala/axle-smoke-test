@@ -24,6 +24,14 @@ namespace {
 				self::$lines[] = (string) $message;
 			}
 
+			public static function log( $message = '' ) {
+				self::$lines[] = (string) $message;
+			}
+
+			public static function print_value( $value, $args = array() ) {
+				self::$lines[] = (string) json_encode( $value );
+			}
+
 			public static function success( $message ) {
 				self::$lines[] = 'Success: ' . $message;
 			}
