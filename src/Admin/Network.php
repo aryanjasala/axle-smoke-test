@@ -104,8 +104,8 @@ final class Network implements Service {
 		foreach ( self::latest_per_site() as $row ) {
 			$run = $row['run'];
 			echo '<tr><th scope="row"><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['name'] ) . '</a></th>';
-			echo '<td>' . ( $run ? Display::badge( (string) $run['verdict'], (string) $run['status'] ) : '<span class="axle-badge axle-badge--neutral">' . esc_html__( 'No runs yet', 'axle-smoke-test' ) . '</span>' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
-			echo '<td>' . ( $run ? Display::time( (string) $run['created_gmt'] ) : '' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<td>' . ( $run ? wp_kses( Display::badge( (string) $run['verdict'], (string) $run['status'] ), Display::allowed_html() ) : '<span class="axle-badge axle-badge--neutral">' . esc_html__( 'No runs yet', 'axle-smoke-test' ) . '</span>' ) . '</td>';
+			echo '<td>' . ( $run ? wp_kses( Display::time( (string) $run['created_gmt'] ), Display::allowed_html() ) : '' ) . '</td>';
 			echo '<td>' . esc_html( $run ? Display::change( $run ) : '' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';

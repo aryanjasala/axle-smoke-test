@@ -17,6 +17,22 @@ defined( 'ABSPATH' ) || exit;
 final class Display {
 
 	/**
+	 * The tags and attributes badge() and time() produce, for wp_kses() at the point of output.
+	 *
+	 * @return array<string, array<string, bool>>
+	 */
+	public static function allowed_html(): array {
+		return array(
+			'span' => array( 'class' => true ),
+			'time' => array(
+				'class'    => true,
+				'datetime' => true,
+				'title'    => true,
+			),
+		);
+	}
+
+	/**
 	 * A verdict badge.
 	 *
 	 * @param string $verdict red, amber, green or empty.
