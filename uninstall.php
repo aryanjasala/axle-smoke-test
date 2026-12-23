@@ -41,7 +41,7 @@ function axle_smoke_test_uninstall_site(): void {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}axle_smoke_runs" );
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}axle_smoke_results" );
 
-	foreach ( array( 'settings', 'urls', 'fingerprint', 'db_version', 'backups', 'alert_log', 'notice', 'rules', 'accepted', 'coverage', 'store_key' ) as $name ) {
+	foreach ( array( 'settings', 'urls', 'fingerprint', 'db_version', 'backups', 'alert_log', 'notice', 'rules', 'accepted', 'coverage', 'capabilities', 'capabilities_pending', 'store_key' ) as $name ) {
 		delete_option( 'axle_smoke_test_' . $name );
 	}
 	delete_metadata( 'user', 0, 'axle_smoke_test_steps_dismissed', '', true );

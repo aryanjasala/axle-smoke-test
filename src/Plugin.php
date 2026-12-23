@@ -72,6 +72,13 @@ final class Plugin {
 	private Coverage $coverage;
 
 	/**
+	 * What the site can do, compared run to run.
+	 *
+	 * @var Capabilities
+	 */
+	private Capabilities $capabilities;
+
+	/**
 	 * Starts the plugin. Runs on `plugins_loaded`.
 	 */
 	public static function boot(): void {
@@ -94,13 +101,14 @@ final class Plugin {
 	 * Builds the shared objects.
 	 */
 	private function __construct() {
-		$this->settings = new Settings();
-		$this->runs     = new Runs();
-		$attribution    = new Attribution();
-		$this->coverage = new Coverage( $this->settings );
-		$this->runner   = new Runner( $this->settings, $this->runs, new Urls( $this->settings ), new Checker( $this->settings, $attribution ), $attribution, $this->coverage );
-		$this->rollback = new Rollback( $this->settings, $this->runner );
-		$this->cleanup  = new Cleanup( $this->settings, $this->runner );
+		$this->settings     = new Settings();
+		$this->runs         = new Runs();
+		$attribution        = new Attribution();
+		$this->coverage     = new Coverage( $this->settings );
+		$this->capabilities = new Capabilities( $this->settings );
+		$this->runner       = new Runner( $this->settings, $this->runs, new Urls( $this->settings ), new Checker( $this->settings, $attribution ), $attribution, $this->coverage, $this->capabilities );
+		$this->rollback     = new Rollback( $this->settings, $this->runner );
+		$this->cleanup      = new Cleanup( $this->settings, $this->runner );
 	}
 
 	/**
@@ -138,6 +146,7 @@ final class Plugin {
 			new Schema(),
 			$this->runner,
 			$this->coverage,
+			$this->capabilities,
 			new Triggers( $this->runner ),
 			new Backups(),
 			$this->rollback,
