@@ -4,7 +4,7 @@ Tags: smoke test, updates, rollback, monitoring, deploy
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -168,6 +168,21 @@ Yes, per site. Network Admin > Settings > Smoke Test shows the latest verdict of
 5. Settings: key URLs, what to check and how to be told.
 
 == Changelog ==
+
+= 1.2.0 =
+* Fix: check the nonce before the capability on every form
+* Fix: keep backups in the uploads folder
+* Fix: offer only read-only abilities
+* New: check that a shop can still add to cart and reach checkout
+* New: find which updated plugin broke the site
+* New: see what an update removed from the site
+* Fix: show the failed-run notice on plugin and update screens only
+* Fix: explain the limit of the disk space check in Settings
+* Fix: stop clearing the plugin cache on every deploy check
+* Fix: store backups and thumbnails in a random folder name
+* Fix: report a backup that was not made, with a file and time cap
+* Fix: auto rollback needs a blamed update and a second look
+* Fix: notice a plain git pull in the deploy check
 
 = 1.1.0 =
 * New: wrap long code values on small screens and prefix the UI asset handles
