@@ -72,6 +72,13 @@ final class Plugin {
 	private Coverage $coverage;
 
 	/**
+	 * The search for the plugin that broke the site.
+	 *
+	 * @var Culprit
+	 */
+	private Culprit $culprit;
+
+	/**
 	 * What the site can do, compared run to run.
 	 *
 	 * @var Capabilities
@@ -109,6 +116,7 @@ final class Plugin {
 		$this->runner       = new Runner( $this->settings, $this->runs, new Urls( $this->settings ), new Checker( $this->settings, $attribution ), $attribution, $this->coverage, $this->capabilities );
 		$this->rollback     = new Rollback( $this->settings, $this->runner );
 		$this->cleanup      = new Cleanup( $this->settings, $this->runner );
+		$this->culprit      = new Culprit( $this->runner, $this->rollback );
 	}
 
 	/**
@@ -150,6 +158,7 @@ final class Plugin {
 			new Triggers( $this->runner ),
 			new Backups(),
 			$this->rollback,
+			$this->culprit,
 			new Alerts( $this->settings ),
 			new Family(),
 			$this->cleanup,
@@ -157,7 +166,7 @@ final class Plugin {
 			new RoleUser(),
 			new Injector(),
 			new Controller( $this->runner, $this->rollback ),
-			new Page( $this->settings, $this->runner, $this->rollback ),
+			new Page( $this->settings, $this->runner, $this->rollback, $this->culprit ),
 			new Panel( $this->runner ),
 			new Network(),
 			new SiteHealth( $this->runs ),
@@ -170,7 +179,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-smoke-test', new Command( $this->runner, $this->rollback, $this->cleanup ) );
+			\WP_CLI::add_command( 'axle-smoke-test', new Command( $this->runner, $this->rollback, $this->cleanup, $this->culprit ) );
 		}
 	}
 }

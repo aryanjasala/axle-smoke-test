@@ -63,6 +63,11 @@ class Alerts implements Service {
 		$run     = (array) $run;
 		$verdict = (string) ( $run['verdict'] ?? '' );
 
+		// Test runs while the culprit is searched are expected to fail, in part.
+		if ( ! empty( $run['context']['culprit'] ) ) {
+			return array();
+		}
+
 		if ( Verdict::GREEN === $verdict && (int) get_option( self::NOTICE_OPTION ) ) {
 			delete_option( self::NOTICE_OPTION );
 		}
