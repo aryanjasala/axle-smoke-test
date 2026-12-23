@@ -110,7 +110,7 @@ final class Structure {
 	 * The fingerprint of one page.
 	 *
 	 * @param string $html Response body.
-	 * @return array Empty when the HTML cannot be read. Otherwise: v, landmarks, title, h1, counts, text, forms, add_to_cart, search, login.
+	 * @return array Empty when the HTML cannot be read. Otherwise: v, landmarks, title, h1, counts, text, text_scope, forms, add_to_cart, search, login.
 	 */
 	public static function analyse( string $html ): array {
 		$dom = self::dom( $html );
@@ -120,6 +120,7 @@ final class Structure {
 
 		$xpath = new \DOMXPath( $dom );
 		$edges = self::buckets();
+		$same  = Analyzer::comparable_text( $html );
 
 		// Scripts and templates are not part of the page a visitor sees.
 		foreach ( self::nodes( $xpath, '//script|//style|//template|//noscript' ) as $node ) {
@@ -181,7 +182,8 @@ final class Structure {
 				'buttons'    => self::bucket( self::count( $xpath, '//button|//input[@type="submit" or @type="button"]|//*[@role="button"]' ), $edges ),
 				'menu_items' => self::bucket( $menu, $edges ),
 			),
-			'text'        => self::bucket( strlen( Analyzer::visible_text( $html ) ), $edges ),
+			'text'        => self::bucket( strlen( $same['text'] ), $edges ),
+			'text_scope'  => $same['scope'],
 			'forms'       => $forms,
 			'add_to_cart' => self::count( $xpath, '//*[contains(concat(" ",normalize-space(@class)," ")," add_to_cart_button ") or contains(concat(" ",normalize-space(@class)," ")," single_add_to_cart_button ") or contains(@class,"wp-block-woocommerce-add-to-cart-form") or @name="add-to-cart"]' ),
 			'search'      => $find,
@@ -291,7 +293,9 @@ final class Structure {
 
 		$text_was = (int) ( $base['text'] ?? 0 );
 		$text_is  = (int) ( $now['text'] ?? 0 );
-		if ( $text_was >= 100 && $text_is <= $text_was * ( 100 - $drop ) / 100 ) {
+		// A baseline that counted other parts of the screen cannot be compared.
+		$same_scope = (string) ( $now['text_scope'] ?? '' ) === (string) ( $base['text_scope'] ?? '' );
+		if ( $same_scope && $text_was >= 100 && $text_is <= $text_was * ( 100 - $drop ) / 100 ) {
 			/* translators: 1: characters now, 2: characters before. */
 			$add( Verdict::AMBER, 'structure_text', sprintf( __( 'The page has far less text: about %1$d characters now, about %2$d before.', 'axle-smoke-test' ), $text_is, $text_was ), 'text' );
 		}

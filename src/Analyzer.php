@@ -31,17 +31,19 @@ final class Analyzer {
 	 *
 	 * @param string $html     Response body.
 	 * @param string $page_url The page's URL, to resolve relative links.
-	 * @return array html_hash, text, text_bytes, fingerprint, landmarks, assets, critical_error, title.
+	 * @return array html_hash, text, text_bytes, fingerprint, text_scope, landmarks, assets, critical_error, title.
 	 */
 	public static function analyse( string $html, string $page_url ): array {
 		$clean = self::strip_scrape_marker( $html );
 		$text  = self::visible_text( $clean );
+		$same  = self::comparable_text( $clean );
 
 		return array(
 			'html_hash'      => hash( 'sha256', self::normalise( $clean ) ),
 			'text'           => $text,
 			'text_bytes'     => strlen( $text ),
-			'fingerprint'    => self::fingerprint( $text ),
+			'fingerprint'    => self::fingerprint( $same['text'] ),
+			'text_scope'     => $same['scope'],
 			'landmarks'      => self::landmarks( $clean ),
 			'assets'         => self::assets( $clean, $page_url ),
 			'critical_error' => self::is_critical_error( $clean ),
@@ -119,6 +121,49 @@ final class Analyzer {
 		$text = html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
 		return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+	}
+
+	/**
+	 * The text two versions of a page are compared on. A wp-admin screen changes
+	 * by itself (news feeds, the welcome panel, update notices, other plugins'
+	 * widgets), so its Dashboard widgets and notices are left out.
+	 *
+	 * @param string $html HTML.
+	 * @return array{text: string, scope: string} scope is "admin" when something could be left out, else empty.
+	 */
+	public static function comparable_text( string $html ): array {
+		$dom = preg_match( '/<body\b[^>]*\bclass=["\'][^"\']*(?<![\w-])wp-admin(?![\w-])/i', $html ) ? Structure::dom( $html ) : null;
+		if ( ! $dom ) {
+			return array(
+				'text'  => self::visible_text( $html ),
+				'scope' => '',
+			);
+		}
+
+		/**
+		 * Filters the parts of a wp-admin screen whose text is not compared.
+		 *
+		 * @param string[] $selectors Simple CSS selectors. Default: the Dashboard widgets, the welcome panel and admin notices.
+		 */
+		$selectors = (array) apply_filters( 'axle_smoke_test_admin_text_ignore', array( '#dashboard-widgets-wrap', '#welcome-panel', '.notice', '.updated', '.error', '.update-nag' ) );
+
+		$xpath = new \DOMXPath( $dom );
+		foreach ( $selectors as $selector ) {
+			$query = Structure::to_xpath( (string) $selector );
+			$nodes = null === $query ? false : $xpath->query( $query );
+			foreach ( $nodes ? iterator_to_array( $nodes ) : array() as $node ) {
+				// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property names.
+				if ( $node->parentNode && ! in_array( $node->nodeName, array( 'html', 'body' ), true ) ) {
+					$node->parentNode->removeChild( $node );
+				}
+				// phpcs:enable
+			}
+		}
+
+		return array(
+			'text'  => self::visible_text( (string) $dom->saveHTML() ),
+			'scope' => 'admin',
+		);
 	}
 
 	/**
