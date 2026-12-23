@@ -147,6 +147,14 @@ No. It only loads pages and reads them. It never submits forms or completes a ch
 
 Yes, one test user for the role you pick, flagged as the plugin's. It has a random password nobody sees and cannot sign in, reset a password or get an application password. It is deleted when you switch the feature off, pick another role or uninstall the plugin. If a user with that name already exists and is not the plugin's, it is left alone.
 
+= Which files does it write? =
+
+Before each plugin or theme update it zips the current folder into `uploads/axle-smoke-test-<random>/backups/`, a folder with a random name that is closed to the web with deny rules. Worker screenshots go into the same folder. A rollback puts the old files back into the plugin or theme folder, the way core's updater does, through a temporary folder in `wp-content/upgrade`. If you press "Install the early collector" it also adds one small file, `mu-plugins/axle-smoke-test-early.php`, which you can remove from the same screen. Uninstalling removes all of it.
+
+= Does it send anything to another site? =
+
+No. See External services above.
+
 = Does it work on multisite? =
 
 Yes, per site. Network Admin > Settings > Smoke Test shows the latest verdict of every site.
