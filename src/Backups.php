@@ -38,6 +38,15 @@ class Backups implements Service {
 	 * @return string
 	 */
 	public static function dir(): string {
+		return WP_CONTENT_DIR . '/axle-smoke-test-' . Storage::key() . '/backups';
+	}
+
+	/**
+	 * The folder older versions used, still read for backups made there.
+	 *
+	 * @return string
+	 */
+	public static function legacy_dir(): string {
 		return WP_CONTENT_DIR . '/axle-smoke-test/backups';
 	}
 
@@ -276,7 +285,7 @@ class Backups implements Service {
 	public static function find( string $type, string $item, string $version = '' ): ?array {
 		$found = null;
 		foreach ( self::all() as $entry ) {
-			if ( $entry['type'] === $type && $entry['item'] === $item && ( '' === $version || (string) $entry['version'] === $version ) && file_exists( self::dir() . '/' . $entry['file'] ) ) {
+			if ( $entry['type'] === $type && $entry['item'] === $item && ( '' === $version || (string) $entry['version'] === $version ) && file_exists( self::path( $entry ) ) ) {
 				$found = $entry;
 			}
 		}
@@ -291,7 +300,10 @@ class Backups implements Service {
 	 * @return string
 	 */
 	public static function path( array $entry ): string {
-		return self::dir() . '/' . basename( (string) $entry['file'] );
+		$name = basename( (string) $entry['file'] );
+		$path = self::dir() . '/' . $name;
+
+		return file_exists( $path ) || ! file_exists( self::legacy_dir() . '/' . $name ) ? $path : self::legacy_dir() . '/' . $name;
 	}
 
 	/**

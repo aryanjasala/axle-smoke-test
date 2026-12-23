@@ -237,6 +237,11 @@ final class RollbackTest extends SmokeTestCase {
 		$this->assertTrue( $this->runs->get( $run )['summary']['auto_rollback'] );
 	}
 
+	public function test_backups_live_in_a_folder_with_a_random_name(): void {
+		$this->assertMatchesRegularExpression( '#/axle-smoke-test-[A-Za-z0-9]{32}/backups$#', Backups::dir() );
+		$this->assertSame( Backups::dir(), Backups::dir() );
+	}
+
 	public function test_a_backup_that_could_not_be_made_is_reported_on_the_run_item(): void {
 		Actions\expectDone( 'axle_smoke_test_backup_failed' )->once()->with( 'plugin', 'shop/shop.php', \Mockery::type( 'WP_Error' ) );
 		Filters\expectApplied( 'axle_smoke_test_backup_max_bytes' )->once()->andReturn( 1 );

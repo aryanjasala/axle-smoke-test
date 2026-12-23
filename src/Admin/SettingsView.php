@@ -177,6 +177,8 @@ final class SettingsView {
 		echo '<table class="form-table" role="presentation">';
 		$this->checkbox_row( 'auto_rollback', __( 'Auto rollback', 'axle-smoke-test' ), __( 'Roll back by itself after a red run, when the errors are blamed on the updated plugin or theme and are still there when the pages are checked again a few seconds later. Database changes are not undone.', 'axle-smoke-test' ), $s );
 		echo '</table>';
+		echo '<p class="description">' . esc_html__( 'Backups are zipped into a folder with a random name in wp-content, which Apache and IIS refuse to serve. On nginx, add a rule that denies it:', 'axle-smoke-test' ) . '</p>';
+		echo '<p><code class="axle-code">' . esc_html( 'location ~* ^/wp-content/axle-smoke-test(-[A-Za-z0-9]+)?/ { deny all; }' ) . '</code></p>';
 		echo '</section>';
 
 		echo '<section class="axle-card">';

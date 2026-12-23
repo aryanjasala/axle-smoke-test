@@ -150,7 +150,7 @@ final class SiteHealth implements Service {
 			return $result;
 		}
 
-		$url      = content_url( '/axle-smoke-test/backups/' . rawurlencode( basename( (string) $latest['file'] ) ) );
+		$url      = content_url( '/' . basename( dirname( Backups::path( $latest ), 2 ) ) . '/backups/' . rawurlencode( basename( (string) $latest['file'] ) ) );
 		$response = wp_remote_head(
 			$url,
 			array(
@@ -162,7 +162,7 @@ final class SiteHealth implements Service {
 		if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
 			$result['status']      = 'critical';
 			$result['label']       = __( 'Smoke test backups can be downloaded by anyone', 'axle-smoke-test' );
-			$result['description'] = '<p>' . esc_html__( 'The zips of your plugins and themes, made before updates, are served by the web server. They can hold code and settings you do not want public. Add a rule that denies wp-content/axle-smoke-test/ (the nginx location block is in the documentation), then run this test again. Until then, delete the backups.', 'axle-smoke-test' ) . '</p>';
+			$result['description'] = '<p>' . esc_html__( 'The zips of your plugins and themes, made before updates, are served by the web server. They can hold code and settings you do not want public. Add a rule that denies wp-content/axle-smoke-test-* (the nginx location block is in the documentation), then run this test again. Until then, delete the backups.', 'axle-smoke-test' ) . '</p>';
 			$result['actions']     = '<p><a href="https://axlewp.com/plugins/axle-smoke-test/">' . esc_html__( 'Read the documentation', 'axle-smoke-test' ) . '</a></p>';
 		}
 
