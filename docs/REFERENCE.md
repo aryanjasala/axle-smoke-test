@@ -193,6 +193,7 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_admin_loopback_enabled` | `$enabled` | `true`. `false` checks wp-admin URLs as signed out only |
 | `axle_smoke_test_settle_ms` | `$ms` | 1500: the wait after `load` before the browser tier measures |
 | `axle_smoke_test_triggers` | `$triggers` | `update`, `install`, `theme`, `deploy`, from the settings |
+| `axle_smoke_test_admin_text_ignore` | `$selectors` | The parts of a wp-admin screen whose text is not compared: `#dashboard-widgets-wrap`, `#welcome-panel`, `.notice`, `.updated`, `.error`, `.update-nag` |
 | `axle_smoke_test_structure_findings` | `$findings, $now, $base` | The findings of the structure check for one page |
 | `axle_smoke_test_structure_buckets` | `$edges` | 1, 2, 3, 4, 5, 8, 12, 20, 35 and on up to a million |
 | `axle_smoke_test_structure_drop_percent` | `$percent` | 50 (1 to 99): how far a count or the text may fall |
