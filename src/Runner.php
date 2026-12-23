@@ -68,6 +68,13 @@ class Runner implements Service {
 	private ?Capabilities $capabilities;
 
 	/**
+	 * The shop walk, or null to skip it.
+	 *
+	 * @var Shop|null
+	 */
+	private ?Shop $shop;
+
+	/**
 	 * The coverage set.
 	 *
 	 * @var Coverage|null
@@ -98,10 +105,12 @@ class Runner implements Service {
 	 * @param Attribution  $attribution Error attribution.
 	 * @param Coverage     $coverage     The coverage set, or null to check key URLs only.
 	 * @param Capabilities $capabilities What the site can do, or null to skip that check.
+	 * @param Shop         $shop         The shop walk, or null to skip it.
 	 */
-	public function __construct( Settings $settings, Runs $runs, Urls $urls, Checker $checker, Attribution $attribution, ?Coverage $coverage = null, ?Capabilities $capabilities = null ) {
+	public function __construct( Settings $settings, Runs $runs, Urls $urls, Checker $checker, Attribution $attribution, ?Coverage $coverage = null, ?Capabilities $capabilities = null, ?Shop $shop = null ) {
 		$this->coverage     = $coverage;
 		$this->capabilities = $capabilities;
+		$this->shop         = $shop;
 		$this->settings     = $settings;
 		$this->runs         = $runs;
 		$this->urls         = $urls;
@@ -398,6 +407,10 @@ class Runner implements Service {
 		$capabilities = $this->capabilities ? $this->capabilities->check( $run ) : array();
 		if ( $capabilities ) {
 			$context['capabilities'] = $capabilities;
+		}
+		$shop = $this->shop ? $this->shop->check( $run ) : array();
+		if ( $shop ) {
+			$context['shop'] = $shop;
 		}
 
 		$wants_browser = $this->settings->get( 'browser_tier' ) && $context['browser_urls'] && false !== ( $context['browser'] ?? true );
@@ -820,6 +833,12 @@ class Runner implements Service {
 		$verdict = $results ? Verdict::for_run( $run, array_values( $per_url ) ) : '';
 		$items   = (array) ( $run['context']['items'] ?? array() );
 
+		// A dead Add to cart on pages that all load: amber, never red, so it never starts an automatic rollback.
+		$shop = (array) ( $run['context']['shop'] ?? array() );
+		if ( 'failed' === ( $shop['status'] ?? '' ) && '' !== $verdict ) {
+			$verdict = Verdict::worst( $verdict, Verdict::AMBER );
+		}
+
 		// Pages that are fine but a shortcode, block or route is gone: amber, and blamed on whoever registered it.
 		$capabilities = (array) ( $run['context']['capabilities'] ?? array() );
 		if ( ! empty( $capabilities['lost_total'] ) && empty( $capabilities['accepted'] ) && '' !== $verdict ) {
@@ -840,6 +859,7 @@ class Runner implements Service {
 				'change'       => self::describe_change( $items ),
 				'db_versions'  => self::changed_versions( (array) ( $run['context']['versions_before'] ?? array() ) ),
 				'capabilities' => array_diff_key( $capabilities, array( 'rewrite' => true ) ),
+				'shop'         => $shop,
 			)
 		);
 

@@ -82,6 +82,14 @@ Every page can be green while an update quietly removes a shortcode, a block, a 
 - **How the list is read.** The request carries a one-time token in an `X-Axle-Smoke-Capabilities` header (stored hashed for two minutes). Late in that request, after every plugin has loaded, the plugin answers with JSON instead of the page. Without a valid token nothing changes. A page cache or firewall that blocks the request makes the check say it was not compared.
 - **Switch it off** under Settings > Checks > What the site can do.
 
+### Shop walk
+
+On a site with WooCommerce, the product page loads, the cart page loads and Add to cart is dead. Each run asks the site, in a clean front-end request, to buy the cheapest in-stock simple product that can be bought: add it to a throwaway cart, work out the totals, list the payment methods a visitor sees and build the checkout fields. It stops there. No order is made, no payment method is called, and the cart, its notices and its session are deleted before the request ends.
+
+- **What you see.** A failed step turns the run amber (never red, so it never starts an automatic rollback) and the run shows "The shop walk broke" with each step and the shop's own error message.
+- **What it is not.** It runs the shop's code on the server. It does not click through the pages with a browser or run the JavaScript cart fragments, and it does not use a real customer's cart. A product with options (variable, bundles) is not picked: the `axle_smoke_test_shop_product_args` filter changes the choice.
+- **Switch it off** under Settings > Checks > Shop walk (shown when WooCommerce is active). It uses the same one-time token request as the check above, with an `X-Axle-Smoke-Shop` header.
+
 ### Verdicts
 
 | Verdict | When |
@@ -169,6 +177,9 @@ When a run is red (or amber, if you ask): an email (the addresses in the setting
 | `axle_smoke_test_capability_check` | `$enabled, $run` | The "What the site can do" setting (on) |
 | `axle_smoke_test_capability_types` | `$types` | `post_types`, `taxonomies`, `blocks`, `shortcodes`, `rest_routes`, `cron_hooks` |
 | `axle_smoke_test_capability_snapshot` | `$snapshot` | The list before it is compared: `types`, `owners`, `rewrite` |
+| `axle_smoke_test_shop_walk_enabled` | `$enabled, $run` | The "Shop walk" setting (on) and WooCommerce being active |
+| `axle_smoke_test_shop_product_args` | `$args` | `wc_get_products()` arguments: the cheapest in-stock simple product |
+| `axle_smoke_test_shop_walk` | `$out` | The walk's result before it is stored |
 | `axle_smoke_test_backup_max_bytes` | `$bytes, $type, $item` | 100 MB |
 | `axle_smoke_test_notice_screens` | `$screens` | Plugins, Updates, Themes and the install screens. Where the failed-run notice shows |
 | `axle_smoke_test_backup_max_files` | `$count, $type, $item` | 5000 files. A bigger plugin is skipped with a note |
@@ -228,6 +239,7 @@ add_filter( 'axle_smoke_test_ignored_php_errors', function ( $patterns ) {
 | `axle_smoke_test_capabilities_lost` | `$diff, $run` | A run found registrations the site had before and no longer has |
 | `axle_smoke_test_capabilities_accepted` | `$run` | A person accepted the loss as meant |
 | `axle_smoke_test_capabilities`, `axle_smoke_test_capabilities_pending` options | The last accepted list of what the site can do, and the one a lossy run is waiting to have accepted |
+| `axle_smoke_test_shop_walk_failed` | `$data, $run` | A step of the shop walk failed |
 | `axle_smoke_test_before_rollback` | `$candidate, $run` | About to roll back |
 | `axle_smoke_test_rolled_back` | `$candidate, $run` | Rolled back |
 | `axle_smoke_test_rollback_failed` | `$candidate, $error, $run` | A rollback failed; nothing changed |
@@ -354,7 +366,7 @@ wp plugin update --all && wp axle-smoke-test run --reason="$GIT_COMMIT" || exit 
 - **Run tokens.** Loopbacks carry a random token in an `X-Axle-Smoke-Test` header, stored hashed for two minutes. It only switches on the PHP error collector for that request. Browser frames carry `?axle_smoke=<token>` (hashed, one hour), which only adds the collector script and hides the toolbar. Neither ever signs anyone in.
 - **Secrets.** The webhook URL and the basic-auth password are encrypted with a key derived from the site's salts, and never shown back in full.
 - **Files.** Backups and thumbnails sit behind deny rules and are only served to the capability, through PHP.
-- **One-time requests to itself.** The list of what the site can do is read through a request to the front page with a random token in a header, stored hashed for two minutes and used once. Without a valid token the request is untouched.
+- **One-time requests to itself.** The capabilities list and the shop walk are read through a request to the front page with a random token in a header, stored hashed for two minutes and used once. Without a valid token the request is untouched. The shop walk creates no order, calls no payment method and deletes its cart and session.
 - **No calls out**, except to the webhook you set.
 
 ## Data
@@ -386,7 +398,7 @@ Cron events: `axle_smoke_test_run` (queued runs), `axle_smoke_test_deploy_check`
 - The browser tier only runs while an admin has wp-admin open. Runs from cron wait for that, up to a day.
 - Without the early collector, PHP warnings raised while plugins that load before this one are loading are not seen, only fatal errors. `debug.log` is only read for a request whose collector could not run, since every other request writes to it too.
 - Rollback needs a backup made by this plugin, direct file access, and does not undo database changes.
-- Forms and checkout are loaded, never submitted.
+- Forms and checkout are loaded, never submitted. The shop walk runs the shop's code and does not click through the pages or run its JavaScript.
 - The search for the culprit assumes one culprit, and does not redo database changes.
 - The structure check reads the server's HTML. Elements a script adds later are only seen by the browser tier, and only for the selectors in a page's rules.
 - Loopback requests must work. If the host blocks them, runs fail and show core's loopback test result.
