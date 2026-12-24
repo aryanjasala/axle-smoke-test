@@ -158,6 +158,8 @@ final class Plugin {
 	 * Registers the services.
 	 */
 	private function register(): void {
+		SiteTables::register();
+
 		$services = array(
 			new Schema(),
 			$this->runner,
