@@ -113,3 +113,9 @@ foreach ( (array) glob( WP_CONTENT_DIR . '/axle-smoke-test-*', GLOB_ONLYDIR ) as
 if ( file_exists( WPMU_PLUGIN_DIR . '/axle-smoke-test-early.php' ) ) {
 	wp_delete_file( WPMU_PLUGIN_DIR . '/axle-smoke-test-early.php' );
 }
+
+// Tables of sites deleted while the plugin was not loaded.
+if ( is_multisite() ) {
+	require_once __DIR__ . '/src/SiteTables.php';
+	\AryanX\Axle\SmokeTest\SiteTables::drop_orphaned();
+}
