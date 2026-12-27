@@ -405,6 +405,920 @@
           "click": ".ast-finding summary"
         }
       ]
+    },
+    {
+      "name": "Server checks, all checks run",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server",
+      "steps": [
+        {
+          "waitFor": ".ard-summary"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server checks, with critical results and every row expanded",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        },
+        [
+          "eval",
+          "$r = get_option( 'axle_smoke_test_doctor_report' ); $r['results']['opcache_coverage']['status'] = 'critical'; $r['results']['opcache_coverage']['summary'] = 'OPcache is skipping wp-content'; $r['results']['opcache_coverage']['details'][] = 'opcache.blacklist_filename: \"/var/www/html/wp-content/*\" in /usr/local/etc/php/ard-blacklist.txt (line 1) matches wp-content'; $r['results']['object_cache_roundtrip']['status'] = 'critical'; $r['results']['object_cache_roundtrip']['summary'] = 'The object cache forgets everything between requests'; $r['results']['php_input_vars']['status'] = 'recommended'; $r['results']['php_input_vars']['summary'] = 'Saving the menu \"Big footer\" (1200 items) loses items'; $r['counts'] = AryanX\\Axle\\SmokeTest\\Doctor\\Runner::counts( $r['results'] ); update_option( 'axle_smoke_test_doctor_report', $r, false );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server",
+      "steps": [
+        {
+          "waitFor": "#ard-check-opcache_coverage.ard-check--critical"
+        },
+        {
+          "evaluate": "document.querySelectorAll( '.ard-wrap details' ).forEach( ( d ) => { d.open = true; } )"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server checks, checks running",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server",
+      "steps": [
+        {
+          "waitFor": ".ard-run"
+        },
+        {
+          "evaluate": "window.wp.apiFetch = () => new Promise( () => {} )"
+        },
+        {
+          "click": ".ard-run"
+        },
+        {
+          "waitFor": ".ard-running:not([hidden])"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, with another day, nothing timed or stored yet",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=day",
+      "steps": [
+        {
+          "waitFor": ".ard-empty"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, with another day, a check got worse",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        },
+        [
+          "eval",
+          "$s = get_option( 'axle_smoke_test_doctor_snapshots' ); $first = $s[0]; $first['time'] -= DAY_IN_SECONDS; $first['results']['fs_config']['status'] = 'good'; $first['regressions'] = array(); $s[0]['regressions'] = array( 'fs_config' ); update_option( 'axle_smoke_test_doctor_snapshots', array( $first, $s[0] ), false );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=day",
+      "steps": [
+        {
+          "waitFor": ".ard-history-checks tr.ard-regressed"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, with another day, a page got slower after an update",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedSlowdown"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=day",
+      "steps": [
+        {
+          "waitFor": ".ard-slowdown"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "cleanupSlowdown"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, with another day, Confirm it result",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedSlowdown"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=day",
+      "steps": [
+        {
+          "click": ".ard-slowdown .ard-inline-form button"
+        },
+        {
+          "waitFor": ".ard-notice"
+        },
+        {
+          "waitFor": ".ard-confirm-result"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "cleanupSlowdown"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, with another day, Confirm it is off",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedSlowdown"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "settings",
+            "--confirm=off"
+          ]
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=day",
+      "steps": [
+        {
+          "waitFor": ".ard-slowdown a[href*='ard-confirm']"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "cleanupSlowdown"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, with another day, help tab open",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=day",
+      "include": [
+        "#contextual-help-wrap"
+      ],
+      "steps": [
+        {
+          "click": "#contextual-help-link"
+        },
+        {
+          "waitFor": "#contextual-help-wrap:not([hidden])"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, first visit before any run",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site",
+      "steps": [
+        {
+          "waitFor": ".ard-started"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, nothing to compare with yet",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site",
+      "steps": [
+        {
+          "waitFor": "#ard-compare .axle-empty"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, two reports side by side",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        },
+        [
+          "eval",
+          "$r = AryanX\\Axle\\SmokeTest\\Doctor\\Compare\\Exporter::build( get_option( 'axle_smoke_test_doctor_report' ) ); $r['results']['opcache_coverage']['status'] = 'critical'; $r['results']['opcache_coverage']['summary'] = 'OPcache is skipping wp-content'; $r['settings']['opcache.max_accelerated_files']['value'] = '2000'; AryanX\\Axle\\SmokeTest\\Doctor\\Plugin::instance()->library()->add( AryanX\\Axle\\SmokeTest\\Doctor\\Compare\\Importer::parse( wp_json_encode( $r ) ), 'Production', 'paste' );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site#ard-compare",
+      "steps": [
+        {
+          "waitFor": ".ard-compare"
+        },
+        {
+          "evaluate": "document.querySelectorAll( '.ard-compare-more' ).forEach( ( d ) => { d.open = true; } )"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, confirm before removing a report",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        },
+        [
+          "eval",
+          "$r = AryanX\\Axle\\SmokeTest\\Doctor\\Compare\\Exporter::build( get_option( 'axle_smoke_test_doctor_report' ) ); $r['results']['opcache_coverage']['status'] = 'critical'; $r['results']['opcache_coverage']['summary'] = 'OPcache is skipping wp-content'; $r['settings']['opcache.max_accelerated_files']['value'] = '2000'; AryanX\\Axle\\SmokeTest\\Doctor\\Plugin::instance()->library()->add( AryanX\\Axle\\SmokeTest\\Doctor\\Compare\\Importer::parse( wp_json_encode( $r ) ), 'Production', 'paste' );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site",
+      "steps": [
+        {
+          "waitFor": "[data-ard-confirm]"
+        },
+        {
+          "click": "[data-ard-confirm]"
+        },
+        {
+          "waitFor": ".axle-confirm:not([hidden])"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, import error",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        },
+        [
+          "eval",
+          "update_user_meta( 1, 'axle_smoke_test_doctor_flash', array( 'type' => 'error', 'text' => 'That is not valid JSON. Export the report again on the other site and paste the whole file.' ) );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site",
+      "steps": [
+        {
+          "waitFor": ".notice-error"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, removed with Undo",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        },
+        [
+          "eval",
+          "update_user_meta( 1, 'axle_smoke_test_doctor_flash', array( 'type' => 'success', 'text' => 'Removed the report \"Production\".', 'undo' => 'restore' ) );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site",
+      "steps": [
+        {
+          "waitFor": ".notice-success"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, one-time code shown",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        },
+        [
+          "eval",
+          "update_user_meta( 1, 'axle_smoke_test_doctor_flash', array( 'type' => 'success', 'text' => 'The code is ready. It works once.', 'code' => 'ast1.eyJ1IjoiaHR0cHM6Ly9leGFtcGxlLmNvbSJ9.abcdef', 'expires' => time() + 600 ) );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site",
+      "steps": [
+        {
+          "waitFor": "#ard-code-made"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, compare, help tab open",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=compare&view=site",
+      "include": [
+        "#contextual-help-wrap"
+      ],
+      "steps": [
+        {
+          "click": "#contextual-help-link"
+        },
+        {
+          "waitFor": "#contextual-help-wrap:not([hidden])"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, page cache, first visit before any test",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=page-cache",
+      "steps": [
+        {
+          "waitFor": ".ard-started"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, page cache, a cookie stops every page, all details open",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedPageCache",
+          "args": [
+            "blocked"
+          ]
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=page-cache#ard-cache-result",
+      "steps": [
+        {
+          "waitFor": ".ard-cache-pages"
+        },
+        {
+          "evaluate": "document.querySelectorAll( '.ard-wrap details' ).forEach( ( d ) => { d.open = true; } )"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, page cache, answered from a cache",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedPageCache",
+          "args": [
+            "hit"
+          ]
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=page-cache",
+      "steps": [
+        {
+          "waitFor": ".ard-cache-pages .axle-badge--good"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, page cache, pages that could not be tested",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedPageCache",
+          "args": [
+            "failed"
+          ]
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=page-cache",
+      "steps": [
+        {
+          "waitFor": ".ard-cache-pages"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, page cache, test running",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedPageCache",
+          "args": [
+            "hit"
+          ]
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=page-cache",
+      "steps": [
+        {
+          "waitFor": ".ard-cache-form"
+        },
+        {
+          "evaluate": "document.querySelector( '.ard-cache-form' ).addEventListener( 'submit', ( event ) => event.preventDefault(), true )"
+        },
+        {
+          "click": ".ard-cache-form button[type=submit]"
+        },
+        {
+          "waitFor": ".ard-cache-form[aria-busy=true] .spinner.is-active"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, page cache, notice after a test",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "seedPageCache",
+          "args": [
+            "blocked"
+          ]
+        },
+        [
+          "eval",
+          "update_user_meta( 1, 'axle_smoke_test_doctor_cache_flash', array( 'type' => 'warning', 'text' => 'A cache is in place, but something on every page makes it skip the page. 0 of 2 pages answered from a cache.' ) );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=page-cache",
+      "steps": [
+        {
+          "waitFor": ".notice-warning"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server, page cache, help tab open",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server&section=page-cache",
+      "include": [
+        "#contextual-help-wrap"
+      ],
+      "steps": [
+        {
+          "click": "#contextual-help-link"
+        },
+        {
+          "waitFor": "#contextual-help-wrap:not([hidden])"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server checks, slow queries open in their check",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        },
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "check"
+          ],
+          "mayFail": true
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server",
+      "steps": [
+        {
+          "click": "#ard-check-db_slow_queries .ard-slow-details summary"
+        },
+        {
+          "waitFor": ".ard-slow"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server checks, settings",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=settings&section=server",
+      "steps": [
+        {
+          "waitFor": "#ard-host"
+        }
+      ]
+    },
+    {
+      "name": "Server checks, a check got worse",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installFixture"
+        },
+        [
+          "eval",
+          "update_option( 'axle_smoke_test_doctor_notice', array( 'time' => time(), 'regressions' => array( array( 'id' => 'opcache_coverage', 'label' => 'OPcache coverage', 'before' => 'good', 'after' => 'critical', 'summary' => 'OPcache is skipping wp-content' ) ) ), false );"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server",
+      "include": [
+        ".axle-smoke-test-doctor-notice"
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "name": "Server checks, the old plugin still runs them",
+      "setup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "installOldPlugin"
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=server",
+      "steps": [
+        {
+          "waitFor": ".ard-conflict"
+        }
+      ],
+      "cleanup": [
+        {
+          "js": "doctor-helpers.js",
+          "call": "removeOldPlugin"
+        }
+      ]
+    },
+    {
+      "name": "Settings, server checks turned off",
+      "setup": [
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "off"
+          ]
+        }
+      ],
+      "url": "/wp-admin/tools.php?page=axle-smoke-test&tab=settings&section=server",
+      "steps": [
+        {
+          "waitFor": ".ard-switch"
+        }
+      ],
+      "cleanup": [
+        {
+          "wp": [
+            "axle-smoke-test",
+            "doctor",
+            "on"
+          ]
+        }
+      ]
     }
   ],
   "skip": {}
