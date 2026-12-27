@@ -58,7 +58,8 @@
 				}
 				announce( __( 'The checks ran. Loading the results.', 'axle-smoke-test' ) );
 				const url = new URL( window.location.href );
-				url.searchParams.set( 'tab', 'checks' );
+				url.searchParams.set( 'tab', 'server' );
+				url.searchParams.set( 'section', 'checks' );
 				url.searchParams.set( 'ard-message', 'ran' );
 				window.location.assign( url.toString() );
 			} )

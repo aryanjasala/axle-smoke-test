@@ -1,6 +1,6 @@
 <?php
 /**
- * Tools > Smoke Test.
+ * The server checks inside Tools > Smoke Test.
  *
  * @package AryanX\Axle\SmokeTest\Doctor
  */
@@ -19,6 +19,9 @@ use AryanX\Axle\SmokeTest\Service;
 use AryanX\Axle\SmokeTest\Doctor\Settings;
 use AryanX\Axle\SmokeTest\Doctor\Store;
 use AryanX\Axle\SmokeTest\Admin\AxleUi;
+use AryanX\Axle\SmokeTest\Admin\Network;
+use AryanX\Axle\SmokeTest\Admin\Page as HostPage;
+use AryanX\Axle\SmokeTest\Doctor\Module;
 
 use const AryanX\Axle\SmokeTest\PLUGIN_FILE;
 use const AryanX\Axle\SmokeTest\VERSION;
@@ -26,7 +29,9 @@ use const AryanX\Axle\SmokeTest\VERSION;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The screen: Checks, Page cache, History, Compare, Slow queries and Settings tabs.
+ * The Server tab (checks, page cache, compare with another day or site) and
+ * its part of the Settings tab. The menu and the tabs belong to
+ * \AryanX\Axle\SmokeTest\Admin\Page and \AryanX\Axle\SmokeTest\Admin\Network.
  *
  * On multisite the runtime is shared, so the full screen lives in Network
  * Admin (Settings > Smoke Test), and each site's Tools > Smoke Test
@@ -35,7 +40,6 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Page implements Service {
 
-	public const SLUG = 'axle-smoke-test';
 
 	/**
 	 * Settings.
@@ -151,113 +155,64 @@ final class Page implements Service {
 	}
 
 	/**
-	 * Adds the menus and form handlers.
+	 * Adds the form handlers.
 	 */
 	public function register(): void {
-		add_action( 'admin_menu', array( $this, 'add_page' ) );
-		add_action( 'network_admin_menu', array( $this, 'add_network_page' ) );
 		add_action( 'admin_post_axle_smoke_test_doctor_run', array( $this, 'handle_run' ) );
 		add_action( 'admin_post_axle_smoke_test_doctor_settings', array( $this, 'handle_settings' ) );
 		add_action( 'admin_post_axle_smoke_test_doctor_autoload', array( $this, 'handle_autoload' ) );
 		add_action( 'admin_post_axle_smoke_test_doctor_dismiss', array( $this, 'handle_dismiss' ) );
 		add_action( 'admin_post_axle_smoke_test_doctor_recheck', array( $this, 'handle_recheck' ) );
 		add_action( 'admin_post_axle_smoke_test_doctor_autoload_undo', array( $this, 'handle_autoload_undo' ) );
-		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( $this, 'action_links' ) );
-		add_filter( 'network_admin_plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( $this, 'network_action_links' ) );
 	}
 
 	/**
-	 * Adds a link to the screen in the plugin's row on the Plugins screen.
+	 * URL of a section.
 	 *
-	 * @param array $links Links.
-	 * @return array
-	 */
-	public function action_links( $links ): array {
-		$links = (array) $links;
-		if ( current_user_can( Settings::capability() ) ) {
-			array_unshift( $links, '<a href="' . esc_url( admin_url( 'tools.php?page=' . self::SLUG ) ) . '">' . esc_html__( 'Open Smoke Test', 'axle-smoke-test' ) . '</a>' );
-		}
-
-		return $links;
-	}
-
-	/**
-	 * The same link in Network Admin.
-	 *
-	 * @param array $links Links.
-	 * @return array
-	 */
-	public function network_action_links( $links ): array {
-		$links = (array) $links;
-		if ( current_user_can( Settings::capability() ) ) {
-			array_unshift( $links, '<a href="' . esc_url( network_admin_url( 'settings.php?page=' . self::SLUG ) ) . '">' . esc_html__( 'Open Smoke Test', 'axle-smoke-test' ) . '</a>' );
-		}
-
-		return $links;
-	}
-
-	/**
-	 * URL of a tab.
-	 *
-	 * @param string $tab  checks, history, compare, slow-queries or settings.
-	 * @param array  $args Extra query arguments.
+	 * @param string $section checks, page-cache, compare or settings.
+	 * @param array  $args    Extra query arguments.
 	 * @return string
 	 */
-	public static function url( string $tab = 'checks', array $args = array() ): string {
-		$query = array_merge(
-			array(
-				'page' => self::SLUG,
-				'tab'  => $tab,
-			),
-			$args
+	public static function url( string $section = 'checks', array $args = array() ): string {
+		$query = array(
+			'page'    => self::screen(),
+			'tab'     => 'settings' === $section ? 'settings' : 'server',
+			'section' => 'settings' === $section ? 'server' : $section,
 		);
 
-		return is_multisite()
-			? add_query_arg( $query, network_admin_url( 'settings.php' ) )
-			: add_query_arg( $query, admin_url( 'tools.php' ) );
+		return add_query_arg( array_merge( $query, $args ), self::base() );
 	}
 
 	/**
-	 * Whether this screen shows the shared runtime, not just one site.
+	 * The page of the screen that shows the shared server.
 	 *
-	 * @return bool
+	 * @return string
 	 */
-	private static function full(): bool {
-		return ! is_multisite() || is_network_admin();
+	public static function screen(): string {
+		return is_multisite() ? Network::SLUG : HostPage::SLUG;
 	}
 
 	/**
-	 * Adds Tools > Smoke Test.
+	 * The admin file of that screen.
+	 *
+	 * @return string
 	 */
-	public function add_page(): void {
-		$hook = add_management_page( __( 'Smoke Test', 'axle-smoke-test' ), __( 'Smoke Test', 'axle-smoke-test' ), Settings::capability(), self::SLUG, array( $this, 'render' ) );
-		if ( $hook ) {
-			add_action( "admin_print_styles-{$hook}", array( $this, 'enqueue' ) );
-			add_action( "load-{$hook}", array( $this, 'help' ) );
-		}
+	public static function base(): string {
+		return is_multisite() ? network_admin_url( 'settings.php' ) : admin_url( 'tools.php' );
 	}
 
 	/**
-	 * Adds Settings > Smoke Test in Network Admin.
+	 * The Help tab of a section: an overview and one tab per job.
+	 *
+	 * @param bool $settings Whether the settings are shown.
 	 */
-	public function add_network_page(): void {
-		$hook = add_submenu_page( 'settings.php', __( 'Smoke Test', 'axle-smoke-test' ), __( 'Smoke Test', 'axle-smoke-test' ), Settings::capability(), self::SLUG, array( $this, 'render' ) );
-		if ( $hook ) {
-			add_action( "admin_print_styles-{$hook}", array( $this, 'enqueue' ) );
-			add_action( "load-{$hook}", array( $this, 'help' ) );
-		}
-	}
-
-	/**
-	 * The Help tab of the current tab: an overview and one tab per job.
-	 */
-	public function help(): void {
-		$tab  = self::full() ? self::tab() : 'checks';
+	public function help( bool $settings = false ): void {
+		$tab  = $settings ? 'settings' : self::section();
 		$tabs = array(
 			array(
 				'id'      => 'overview',
 				'title'   => __( 'Overview', 'axle-smoke-test' ),
-				'content' => '<p>' . esc_html__( 'Smoke Test checks the server your site runs on, from inside a real web request. WP-CLI and cron have another PHP than your visitors, so the checks never use them for the values.', 'axle-smoke-test' ) . '</p><p>' . esc_html__( 'Each problem comes with the fix for your host and a support ticket you can paste.', 'axle-smoke-test' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'The Server tab checks the server your site runs on, from inside a real web request. WP-CLI and cron have another PHP than your visitors, so the checks never use them for the values.', 'axle-smoke-test' ) . '</p><p>' . esc_html__( 'Each problem comes with the fix for your host and a support ticket you can paste.', 'axle-smoke-test' ) . '</p>',
 			),
 		);
 
@@ -351,17 +306,15 @@ final class Page implements Service {
 	}
 
 	/**
-	 * The current tab.
+	 * The section of the Server tab.
 	 *
 	 * @return string
 	 */
-	private static function tab(): string {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab switch.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'checks';
-		// History and Compare are one tab, and Slow queries is a part of its check.
-		$tab = 'history' === $tab ? 'compare' : ( 'slow-queries' === $tab ? 'checks' : $tab );
+	private static function section(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only section switch.
+		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : 'checks';
 
-		return in_array( $tab, array( 'checks', 'page-cache', 'compare', 'settings' ), true ) ? $tab : 'checks';
+		return Module::full() && in_array( $section, array( 'checks', 'page-cache', 'compare' ), true ) ? $section : 'checks';
 	}
 
 	/**
@@ -378,82 +331,84 @@ final class Page implements Service {
 	}
 
 	/**
-	 * Renders the screen.
+	 * How the last run went, for the badge next to the title.
+	 */
+	public function status(): void {
+		$latest = Module::full() ? $this->history->latest() : null;
+		if ( ! $latest ) {
+			return;
+		}
+		$counts = (array) $latest['counts'];
+		if ( ! empty( $counts[ Result::CRITICAL ] ) ) {
+			/* translators: %d: number of critical checks. */
+			echo '<span class="axle-status"><span class="axle-badge axle-badge--error">' . esc_html( sprintf( _n( '%d critical', '%d critical', (int) $counts[ Result::CRITICAL ], 'axle-smoke-test' ), (int) $counts[ Result::CRITICAL ] ) ) . '</span></span>';
+		} elseif ( ! empty( $counts[ Result::RECOMMENDED ] ) ) {
+			/* translators: %d: number of recommended checks. */
+			echo '<span class="axle-status"><span class="axle-badge axle-badge--warning">' . esc_html( sprintf( _n( '%d recommended', '%d recommended', (int) $counts[ Result::RECOMMENDED ], 'axle-smoke-test' ), (int) $counts[ Result::RECOMMENDED ] ) ) . '</span></span>';
+		} else {
+			echo '<span class="axle-status"><span class="axle-badge axle-badge--good">' . esc_html__( 'All good', 'axle-smoke-test' ) . '</span></span>';
+		}
+	}
+
+	/**
+	 * The Server tab.
 	 */
 	public function render(): void {
-		if ( ! current_user_can( Settings::capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to view this page.', 'axle-smoke-test' ), 403 );
+		if ( ! Module::full() ) {
+			$this->render_site_checks();
+			$this->live_region();
+
+			return;
 		}
 
-		$tab  = self::full() ? self::tab() : 'checks';
-		$tabs = array(
-			'checks'     => __( 'Checks', 'axle-smoke-test' ),
-			'page-cache' => __( 'Page cache', 'axle-smoke-test' ),
-			'compare'    => __( 'Compare', 'axle-smoke-test' ),
-			'settings'   => __( 'Settings', 'axle-smoke-test' ),
-		);
-
-		echo '<div class="wrap axle-ui ard-wrap">';
-		echo '<h1>' . esc_html__( 'Smoke Test', 'axle-smoke-test' ) . '</h1>';
-		$latest = self::full() ? $this->history->latest() : null;
-		if ( $latest ) {
-			$counts = (array) $latest['counts'];
-			if ( ! empty( $counts[ Result::CRITICAL ] ) ) {
-				/* translators: %d: number of critical checks. */
-				echo '<span class="axle-status"><span class="axle-badge axle-badge--error">' . esc_html( sprintf( _n( '%d critical', '%d critical', (int) $counts[ Result::CRITICAL ], 'axle-smoke-test' ), (int) $counts[ Result::CRITICAL ] ) ) . '</span></span>';
-			} elseif ( ! empty( $counts[ Result::RECOMMENDED ] ) ) {
-				/* translators: %d: number of recommended checks. */
-				echo '<span class="axle-status"><span class="axle-badge axle-badge--warning">' . esc_html( sprintf( _n( '%d recommended', '%d recommended', (int) $counts[ Result::RECOMMENDED ], 'axle-smoke-test' ), (int) $counts[ Result::RECOMMENDED ] ) ) . '</span></span>';
-			} else {
-				echo '<span class="axle-status"><span class="axle-badge axle-badge--good">' . esc_html__( 'All good', 'axle-smoke-test' ) . '</span></span>';
-			}
-		}
-		echo '<hr class="wp-header-end">';
-		$this->message();
-
-		if ( self::full() ) {
-			echo '<nav class="nav-tab-wrapper ard-tabs" aria-label="' . esc_attr__( 'Smoke Test sections', 'axle-smoke-test' ) . '">';
-			foreach ( $tabs as $id => $label ) {
-				printf(
-					'<a href="%1$s" class="nav-tab%2$s"%3$s>%4$s</a>',
-					esc_url( self::url( $id ) ),
-					$id === $tab ? ' nav-tab-active' : '',
-					$id === $tab ? ' aria-current="page"' : '',
-					esc_html( $label )
-				);
-			}
-			echo '</nav>';
-		}
-
-		if ( 'settings' === $tab ) {
-			echo '<p class="axle-intro">' . esc_html__( 'Choose your host, how requests are sampled and when a check counts as worse.', 'axle-smoke-test' ) . '</p>';
-		} elseif ( 'checks' === $tab && self::full() ) {
-			echo '<p class="axle-intro">' . esc_html__( 'Checks the PHP, cache and server settings your visitors really get, and tells you what to change on your host.', 'axle-smoke-test' ) . '</p>';
-		}
-
-		switch ( $tab ) {
+		$section = self::section();
+		$this->section_links( $section );
+		switch ( $section ) {
 			case 'page-cache':
 				$this->page_cache->render();
 				break;
 			case 'compare':
-				$this->render_compare();
-				break;
-			case 'settings':
-				$this->render_settings();
+				if ( 'site' === self::view() ) {
+					$this->compare->render();
+				} else {
+					$this->timeline->render();
+					$this->render_history();
+				}
 				break;
 			default:
-				self::full() ? $this->render_checks() : $this->render_site_checks();
+				echo '<p class="axle-intro">' . esc_html__( 'Checks the PHP, cache and server settings your visitors really get, and tells you what to change on your host.', 'axle-smoke-test' ) . '</p>';
+				$this->render_checks();
 		}
+		$this->live_region();
+	}
 
+	/**
+	 * Where the script announces what it does to screen readers.
+	 */
+	private function live_region(): void {
 		echo '<div class="ard-live screen-reader-text" role="status" aria-live="polite"></div>';
-		AxleUi::footer();
-		echo '</div>';
+	}
+
+	/**
+	 * The links between the sections of the Server tab.
+	 *
+	 * @param string $section The section shown.
+	 */
+	private function section_links( string $section ): void {
+		$current = 'compare' === $section ? 'compare-' . self::view() : $section;
+		$links   = array(
+			'checks'       => array( __( 'Checks', 'axle-smoke-test' ), self::url( 'checks' ) ),
+			'page-cache'   => array( __( 'Page cache', 'axle-smoke-test' ), self::url( 'page-cache' ) ),
+			'compare-day'  => array( __( 'Compare with another day', 'axle-smoke-test' ), self::url( 'compare', array( 'view' => 'day' ) ) ),
+			'compare-site' => array( __( 'Compare with another site', 'axle-smoke-test' ), self::url( 'compare', array( 'view' => 'site' ) ) ),
+		);
+		HostPage::section_links( $links, $current, __( 'Server sections', 'axle-smoke-test' ) );
 	}
 
 	/**
 	 * The message after a form.
 	 */
-	private function message(): void {
+	public function message(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display only.
 		$message = isset( $_GET['ard-message'] ) ? sanitize_key( wp_unslash( $_GET['ard-message'] ) ) : '';
 		$option  = isset( $_GET['ard-option'] ) ? sanitize_text_field( wp_unslash( $_GET['ard-option'] ) ) : '';
@@ -785,45 +740,13 @@ final class Page implements Service {
 	}
 
 	/**
-	 * The Compare tab: with another day, or with another site.
-	 */
-	private function render_compare(): void {
-		$view  = self::view();
-		$views = array(
-			'day'  => __( 'With another day', 'axle-smoke-test' ),
-			'site' => __( 'With another site', 'axle-smoke-test' ),
-		);
-		echo '<ul class="subsubsub ard-views" aria-label="' . esc_attr__( 'Compare views', 'axle-smoke-test' ) . '">';
-		$last = array_key_last( $views );
-		foreach ( $views as $id => $label ) {
-			printf(
-				'<li><a href="%1$s"%2$s%3$s>%4$s</a>%5$s</li>',
-				esc_url( self::url( 'compare', array( 'view' => $id ) ) ),
-				$id === $view ? ' class="current" aria-current="page"' : '',
-				'',
-				esc_html( $label ),
-				$id !== $last ? ' |' : ''
-			);
-		}
-		echo '</ul><br class="clear">';
-
-		if ( 'site' === $view ) {
-			$this->compare->render();
-
-			return;
-		}
-		$this->timeline->render();
-		$this->render_history();
-	}
-
-	/**
 	 * The snapshots: each check over time, and one row per snapshot.
 	 */
 	private function render_history(): void {
 		$snapshots = $this->history->all();
 		echo '<p class="axle-intro">' . esc_html__( 'A snapshot is stored after each full run, and the checks run once a day on their own. A check that got worse is marked as a regression and emailed to the alert recipients.', 'axle-smoke-test' ) . '</p>';
 		if ( ! $snapshots ) {
-			echo '<div class="axle-empty ard-empty"><p>' . esc_html__( 'No snapshots yet. One is stored after each full run, so run the checks from the Checks tab.', 'axle-smoke-test' ) . '</p></div>';
+			echo '<div class="axle-empty ard-empty"><p>' . esc_html__( 'No snapshots yet. One is stored after each full run, so run the checks first.', 'axle-smoke-test' ) . '</p></div>';
 
 			return;
 		}
@@ -924,9 +847,9 @@ final class Page implements Service {
 	}
 
 	/**
-	 * The Settings tab.
+	 * The settings of the server checks.
 	 */
-	private function render_settings(): void {
+	public function render_settings(): void {
 		$settings   = $this->settings->all();
 		$thresholds = $this->settings->thresholds();
 		$detected   = $this->hosts->current();
@@ -982,7 +905,7 @@ final class Page implements Service {
 
 		echo '<tr><th scope="row"><label for="ard-recipients">' . esc_html__( 'Alert recipients', 'axle-smoke-test' ) . '</label></th><td>';
 		echo '<input type="text" class="regular-text" id="ard-recipients" name="recipients" aria-describedby="ard-recipients-help" value="' . esc_attr( (string) $settings['recipients'] ) . '">';
-		echo '<p class="description" id="ard-recipients-help">' . esc_html__( 'Email addresses, separated by commas, for when a check gets worse. Empty: the site admin email.', 'axle-smoke-test' ) . '</p></td></tr>';
+		echo '<p class="description" id="ard-recipients-help">' . esc_html__( 'Email addresses, separated by commas, for when a server check or page speed gets worse. Empty: the addresses under Pages and alerts, or the site admin email.', 'axle-smoke-test' ) . '</p></td></tr>';
 		echo '</tbody></table></section>';
 
 		echo '<section class="axle-card"><h2 class="axle-card__title">' . esc_html__( 'Thresholds', 'axle-smoke-test' ) . '</h2><table class="form-table" role="presentation"><tbody>';
@@ -1002,10 +925,10 @@ final class Page implements Service {
 	 * @param string $action Nonce action.
 	 */
 	private static function verify( string $action ): void {
-		if ( ! current_user_can( Settings::capability() ) ) {
+		check_admin_referer( $action );
+		if ( ! Settings::may_manage_server() ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'axle-smoke-test' ), 403 );
 		}
-		check_admin_referer( $action );
 	}
 
 	/**

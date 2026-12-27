@@ -103,10 +103,10 @@ final class TimelinePanel implements Service {
 	 * Times the pages from the form.
 	 */
 	public function handle_measure(): void {
-		if ( ! current_user_can( Settings::capability() ) ) {
+		check_admin_referer( 'axle_smoke_test_doctor_measure' );
+		if ( ! Settings::may_manage_server() ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'axle-smoke-test' ), 403 );
 		}
-		check_admin_referer( 'axle_smoke_test_doctor_measure' );
 
 		$run = $this->timings->run( 'screen' );
 		if ( is_wp_error( $run ) ) {
@@ -124,10 +124,10 @@ final class TimelinePanel implements Service {
 	 * Loads a page once without one plugin, from the form.
 	 */
 	public function handle_confirm(): void {
+		check_admin_referer( 'axle_smoke_test_doctor_confirm' );
 		if ( ! Confirm::can() ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'axle-smoke-test' ), 403 );
 		}
-		check_admin_referer( 'axle_smoke_test_doctor_confirm' );
 
 		$event  = isset( $_POST['event'] ) ? sanitize_key( wp_unslash( $_POST['event'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
 		$result = $this->confirm->run( $event );
@@ -364,7 +364,7 @@ final class TimelinePanel implements Service {
 			'cron'       => __( 'daily', 'axle-smoke-test' ),
 			'update'     => __( 'after an update', 'axle-smoke-test' ),
 			'deploy'     => __( 'after a deploy', 'axle-smoke-test' ),
-			'smoke-test' => __( 'after Smoke Test', 'axle-smoke-test' ),
+			'smoke-test' => __( 'after a page check', 'axle-smoke-test' ),
 			'screen'     => __( 'by hand', 'axle-smoke-test' ),
 			'cli'        => __( 'by WP-CLI', 'axle-smoke-test' ),
 			'ability'    => __( 'by an ability', 'axle-smoke-test' ),

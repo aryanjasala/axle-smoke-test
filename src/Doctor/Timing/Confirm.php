@@ -51,7 +51,7 @@ final class Confirm {
 		 *
 		 * @param string $capability Default activate_plugins.
 		 */
-		$cap = (string) apply_filters( 'axle_smoke_test_doctor_confirm_capability', 'activate_plugins' );
+		$cap = (string) apply_filters( 'axle_smoke_test_doctor_confirm_capability', Settings::old_rule( 'confirm_capability', 'activate_plugins' ) );
 
 		return '' !== $cap ? $cap : 'activate_plugins';
 	}
@@ -62,7 +62,7 @@ final class Confirm {
 	 * @return bool
 	 */
 	public static function can(): bool {
-		return current_user_can( Settings::capability() ) && current_user_can( self::capability() );
+		return Settings::may_manage_server() && current_user_can( self::capability() );
 	}
 
 	/**

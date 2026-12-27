@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * Registers Smoke Test's abilities on WordPress 6.9 and later. On older
  * WordPress nothing here runs.
  *
- * All of them are read-only: run-checks only stores the snapshot of a full run.
+ * All of them are read-only: run-checks returns the results and stores nothing.
  * Nothing here changes site settings; turning autoload off is the screen's and
  * WP-CLI's job.
  */
@@ -100,25 +100,7 @@ final class Abilities implements Service {
 			return;
 		}
 
-		add_action( 'wp_abilities_api_categories_init', array( $this, 'register_category' ) );
 		add_action( 'wp_abilities_api_init', array( $this, 'register_abilities' ) );
-	}
-
-	/**
-	 * Registers the Axle Smoke Test category the abilities belong to.
-	 */
-	public function register_category(): void {
-		if ( ! function_exists( 'wp_register_ability_category' ) ) {
-			return;
-		}
-
-		wp_register_ability_category(
-			self::CATEGORY,
-			array(
-				'label'       => __( 'Axle Smoke Test', 'axle-smoke-test' ),
-				'description' => __( 'Check the server the site runs on (OPcache, object cache, PHP, database, cron, files) and get the fix for each problem.', 'axle-smoke-test' ),
-			)
-		);
 	}
 
 	/**
@@ -127,7 +109,7 @@ final class Abilities implements Service {
 	 * @return bool
 	 */
 	public static function can(): bool {
-		return current_user_can( Settings::capability() );
+		return Settings::may_manage_server();
 	}
 
 	/**
@@ -143,8 +125,8 @@ final class Abilities implements Service {
 
 		$this->ability(
 			'run-checks',
-			__( 'Run runtime checks', 'axle-smoke-test' ),
-			__( 'Runs the runtime checks inside a web request and returns each result: status (good, recommended, critical, info), the measured value, what it should be and details. A full run is stored as a snapshot; nothing else changes.', 'axle-smoke-test' ),
+			__( 'Run server checks', 'axle-smoke-test' ),
+			__( 'Runs the server checks inside a web request and returns each result: status (good, recommended, critical, info), the measured value, what it should be and details. Nothing is stored or changed.', 'axle-smoke-test' ),
 			array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -413,6 +395,7 @@ final class Abilities implements Service {
 					'checks' => array_map( 'strval', (array) ( $input['checks'] ?? array() ) ),
 					'group'  => (string) ( $input['group'] ?? '' ),
 					'source' => 'ability',
+					'save'   => false,
 				)
 			)
 		);
@@ -472,7 +455,7 @@ final class Abilities implements Service {
 	 */
 	public function get_page_cache( $input = null ): array {
 		$input = (array) $input;
-		$scan  = ! empty( $input['refresh'] ) ? Scanner::scan() : Scanner::latest();
+		$scan  = ! empty( $input['refresh'] ) ? Scanner::scan( false ) : Scanner::latest();
 		if ( ! $scan ) {
 			return array(
 				'tested' => false,

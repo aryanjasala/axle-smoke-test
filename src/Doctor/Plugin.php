@@ -116,7 +116,14 @@ final class Plugin {
 	private Library $library;
 
 	/**
-	 * Starts the plugin. Runs on `plugins_loaded`.
+	 * The Server tab.
+	 *
+	 * @var Page
+	 */
+	private Page $page;
+
+	/**
+	 * Starts the server checks. Module calls it on `plugins_loaded`, when they are on.
 	 */
 	public static function boot(): void {
 		if ( null === self::$instance ) {
@@ -198,6 +205,15 @@ final class Plugin {
 	}
 
 	/**
+	 * The Server tab, for the screens that show it.
+	 *
+	 * @return Page
+	 */
+	public function page(): Page {
+		return $this->page;
+	}
+
+	/**
 	 * Registers the services.
 	 */
 	private function register(): void {
@@ -209,13 +225,16 @@ final class Plugin {
 		$confirm  = new Confirm( $this->settings );
 		$timeline = new TimelinePanel( $this->timings, $confirm, $this->settings );
 		$updates  = new Updates( $this->timings );
+
+		$this->page = new Page( $this->settings, $this->runner, $this->history, $this->fixes, $this->hosts, $this->autoload, $this->alerts, $this->registry, $compare, $cache, $timeline );
+
 		$services = array(
 			new Probe(),
 			new CronLag(),
 			$this->sampler,
 			new Rest( $this->runner, $this->history ),
 			new Scheduler( $this->runner, $this->timings ),
-			new Page( $this->settings, $this->runner, $this->history, $this->fixes, $this->hosts, $this->autoload, $this->alerts, $this->registry, $compare, $cache, $timeline ),
+			$this->page,
 			$compare,
 			$cache,
 			$timeline,
@@ -236,7 +255,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-smoke-test', new Command( $this->settings, $this->runner, $this->history, $this->fixes, $this->hosts, $this->autoload, $this->registry, $this->library, $this->timings, $confirm ) );
+			\WP_CLI::add_command( 'axle-smoke-test doctor', new Command( $this->settings, $this->runner, $this->history, $this->fixes, $this->hosts, $this->autoload, $this->registry, $this->library, $this->timings, $confirm ) );
 		}
 	}
 }

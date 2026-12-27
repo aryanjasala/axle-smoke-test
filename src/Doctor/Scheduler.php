@@ -76,7 +76,7 @@ final class Scheduler implements Service {
 	 * Removes the schedule, on deactivation.
 	 */
 	public static function unschedule(): void {
-		wp_clear_scheduled_hook( self::HOOK );
-		wp_clear_scheduled_hook( Timing\Timings::HOOK );
+		wp_unschedule_hook( self::HOOK );
+		wp_unschedule_hook( Timing\Timings::HOOK );
 	}
 }

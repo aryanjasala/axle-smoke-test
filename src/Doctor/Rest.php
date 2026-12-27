@@ -56,7 +56,7 @@ final class Rest implements Service {
 	 */
 	public function routes(): void {
 		$allowed = static function (): bool {
-			return current_user_can( Settings::capability() );
+			return Settings::may_manage_server();
 		};
 
 		register_rest_route(

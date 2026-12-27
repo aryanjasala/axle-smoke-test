@@ -92,10 +92,10 @@ final class ComparePanel implements Service {
 	 * @param string $action Action, without the prefix.
 	 */
 	private static function verify( string $action ): void {
-		if ( ! current_user_can( Settings::capability() ) ) {
+		check_admin_referer( 'axle_smoke_test_doctor_' . $action );
+		if ( ! Settings::may_manage_server() ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'axle-smoke-test' ), 403 );
 		}
-		check_admin_referer( 'axle_smoke_test_doctor_' . $action );
 	}
 
 	/**
@@ -465,8 +465,8 @@ final class ComparePanel implements Service {
 			$other = $ids[0] === $first ? $ids[1] : $ids[0];
 		}
 
-		echo '<form method="get" action="' . esc_url( is_multisite() ? network_admin_url( 'settings.php' ) : admin_url( 'tools.php' ) ) . '" class="axle-toolbar ard-pick">';
-		echo '<input type="hidden" name="page" value="' . esc_attr( Page::SLUG ) . '"><input type="hidden" name="tab" value="compare"><input type="hidden" name="view" value="site">';
+		echo '<form method="get" action="' . esc_url( Page::base() ) . '" class="axle-toolbar ard-pick">';
+		echo '<input type="hidden" name="page" value="' . esc_attr( Page::screen() ) . '"><input type="hidden" name="tab" value="server"><input type="hidden" name="section" value="compare"><input type="hidden" name="view" value="site">';
 		foreach ( array(
 			'a' => array( __( 'First report', 'axle-smoke-test' ), $first ),
 			'b' => array( __( 'Second report', 'axle-smoke-test' ), $other ),
