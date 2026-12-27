@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Axle Smoke Test
  * Plugin URI:        https://github.com/aryanjasala/axle-smoke-test
- * Description:       Checks your key pages after every update, theme switch or deploy. Finds fatals, PHP warnings, JavaScript errors, missing files and broken layouts, and rolls back the plugin or theme that broke the site.
+ * Description:       Checks your key pages after every update, theme switch or deploy. Finds fatals, PHP warnings, JavaScript errors, missing files and broken layouts, and rolls back the plugin or theme that broke the site. Also checks the server (OPcache, object cache, PHP, cron, page cache) and finds the update that made the site slower.
  * Version:           1.2.2
  * Requires at least: 6.6
  * Requires PHP:      7.4
