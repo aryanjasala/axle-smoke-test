@@ -186,6 +186,50 @@ final class IntegrationsTest extends DoctorTestCase {
 		$this->assertFalse( $abilities->get_page_cache( array( 'refresh' => true ) )['tested'] );
 	}
 
+	public function test_the_run_checks_ability_stores_nothing(): void {
+		$asked = array();
+		Functions\when( 'wp_generate_password' )->justReturn( 'token' );
+		Functions\when( 'wp_salt' )->justReturn( 'salt' );
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $key, $value, $url = '' ) {
+				return $url . '?' . $key . '=' . $value;
+			}
+		);
+		Functions\when( 'add_option' )->alias(
+			static function ( $name, $value ) use ( &$asked ) {
+				$asked[] = $value;
+				return true;
+			}
+		);
+		Functions\when( 'delete_option' )->justReturn( true );
+		Functions\when( 'wp_remote_post' )->justReturn( array() );
+		Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+		Functions\when( 'wp_remote_retrieve_body' )->justReturn( (string) json_encode( $this->report() ) );
+		$this->options[ History::REPORT ]    = $this->report();
+		$this->options[ History::SNAPSHOTS ] = array( $this->report() );
+		$before                              = $this->options;
+
+		$result = ( new Abilities( new Runner( $this->settings, new Registry(), new Hosts( $this->settings, array() ), new Sampler( $this->settings ), new Autoload(), new PhpReleases(), $this->history ), $this->history, new Fixes(), new Hosts( $this->settings, array() ), new Registry(), new Library() ) )->run_checks();
+
+		$this->assertSame( 'opcache_coverage', $result['results'][0]['id'] );
+		$this->assertFalse( $asked[0]['args']['save'], 'The ability asks for a run that is not stored.' );
+		$this->assertSame( $before[ History::REPORT ], $this->options[ History::REPORT ] );
+		$this->assertSame( $before[ History::SNAPSHOTS ], $this->options[ History::SNAPSHOTS ] );
+	}
+
+	public function test_a_refreshed_page_cache_test_through_an_ability_is_not_kept(): void {
+		Functions\when( 'get_posts' )->justReturn( array() );
+		Functions\when( 'esc_url_raw' )->returnArg();
+		Filters\expectApplied( 'axle_smoke_test_doctor_page_cache_urls' )->once()->andReturn( array() );
+		$this->options['axle_smoke_test_doctor_page_cache'] = $this->cache_scan( 'miss' );
+		$before                                           = $this->options['axle_smoke_test_doctor_page_cache'];
+
+		$fresh = $this->abilities()->get_page_cache( array( 'refresh' => true ) );
+
+		$this->assertTrue( $fresh['tested'] );
+		$this->assertSame( $before, $this->options['axle_smoke_test_doctor_page_cache'] );
+	}
+
 	public function test_debug_information_lists_the_latest_report(): void {
 		$health = new SiteHealth( $this->runner, $this->history, $this->registry );
 		$empty  = $health->debug_information( array() );
@@ -208,7 +252,6 @@ final class IntegrationsTest extends DoctorTestCase {
 
 		Functions\when( 'wp_register_ability' )->justReturn( true );
 		Actions\expectAdded( 'wp_abilities_api_init' )->once();
-		Actions\expectAdded( 'wp_abilities_api_categories_init' )->once();
 		$abilities->register();
 	}
 

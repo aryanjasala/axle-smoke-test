@@ -275,7 +275,7 @@ final class OpcacheChecksTest extends DoctorTestCase {
 			)
 		);
 		$this->assertSame( 'recommended', $off->status );
-		$this->assertStringContainsString( 'Axle Smoke Test', implode( ' ', $off->details ) );
+		$this->assertStringContainsString( 'Smoke Test spots a deploy', implode( ' ', $off->details ) );
 
 		$every = $check->run(
 			$this->context(

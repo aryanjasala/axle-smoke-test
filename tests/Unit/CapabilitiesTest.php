@@ -14,6 +14,7 @@ use AryanX\Axle\SmokeTest\Runner;
 use AryanX\Axle\SmokeTest\Settings;
 use AryanX\Axle\SmokeTest\Urls;
 use Brain\Monkey\Actions;
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 
 final class CapabilitiesTest extends SmokeTestCase {
@@ -136,6 +137,50 @@ final class CapabilitiesTest extends SmokeTestCase {
 		Capabilities::accept( $runner, $run );
 		$this->assertSame( array( 'a' ), Capabilities::baseline()['types']['shortcodes'] );
 		$this->assertTrue( $this->runs->get( $run )['context']['capabilities']['accepted'] );
+	}
+
+	public function test_the_routes_and_cron_hooks_of_the_server_checks_are_not_part_of_a_snapshot(): void {
+		foreach ( array( 'get_theme_root', 'get_theme_root_uri', 'plugins_url', 'content_url', 'includes_url', 'admin_url' ) as $function ) {
+			Functions\when( $function )->justReturn( '/nowhere' );
+		}
+		Filters\expectApplied( 'axle_smoke_test_capability_types' )->once()->andReturn( array( 'rest_routes', 'cron_hooks' ) );
+		Functions\when( 'rest_get_server' )->justReturn(
+			new class() {
+				public function get_routes(): array {
+					return array(
+						'/axle-smoke-test/v1/doctor/run' => array( array( 'callback' => 'strlen' ) ),
+						'/axle-smoke-test/v1/runs'       => array( array( 'callback' => 'strlen' ) ),
+					);
+				}
+			}
+		);
+		Functions\when( '_get_cron_array' )->justReturn(
+			array(
+				1700000000 => array(
+					'axle_smoke_test_doctor_daily' => array( array( 'schedule' => 'daily' ) ),
+					'axle_smoke_test_daily'        => array( array( 'schedule' => 'daily' ) ),
+				),
+			)
+		);
+
+		$types = Capabilities::collect()['types'];
+
+		$this->assertSame( array( '/axle-smoke-test/v1/runs' ), $types['rest_routes'] );
+		$this->assertSame( array( 'axle_smoke_test_daily' ), $types['cron_hooks'] );
+	}
+
+	public function test_server_check_routes_and_hooks_gone_after_a_move_or_a_switch_off_are_no_loss(): void {
+		$before = $this->snapshot( array( 'a' ), array( '/axle-runtime-doctor/v1/run', '/wp/v2/posts' ) );
+		$before['types']['cron_hooks'] = array( 'axle_runtime_doctor_daily', 'axle_smoke_test_doctor_daily' );
+		$after                         = $this->snapshot( array( 'a' ), array( '/wp/v2/posts' ) );
+		$after['types']['cron_hooks']  = array();
+
+		$this->assertSame( 0, Capabilities::diff( $before, $after )['lost_total'] );
+
+		$before['types']['rest_routes'][] = '/shop/v1/cart';
+		$diff                             = Capabilities::diff( $before, $after );
+		$this->assertSame( 1, $diff['lost_total'] );
+		$this->assertSame( array( '/shop/v1/cart' ), $diff['lost']['rest_routes']['names'] );
 	}
 
 	public function test_an_unreadable_list_is_reported_not_treated_as_a_loss(): void {
