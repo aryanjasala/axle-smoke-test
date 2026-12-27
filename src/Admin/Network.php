@@ -7,9 +7,12 @@
 
 namespace AryanX\Axle\SmokeTest\Admin;
 
+use AryanX\Axle\SmokeTest\Doctor;
+use AryanX\Axle\SmokeTest\Doctor\Module;
 use AryanX\Axle\SmokeTest\Runs;
 use AryanX\Axle\SmokeTest\Schema;
 use AryanX\Axle\SmokeTest\Service;
+use const AryanX\Axle\SmokeTest\PLUGIN_FILE;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,6 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * latest run. Each site keeps its own runs, URLs and settings.
  */
 final class Network implements Service {
+
+	public const SLUG = 'axle-smoke-test-network';
 
 	/**
 	 * The screen's hook suffix.
@@ -33,6 +38,7 @@ final class Network implements Service {
 		if ( is_multisite() ) {
 			add_action( 'network_admin_menu', array( $this, 'menu' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
+			add_filter( 'network_admin_plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( $this, 'action_links' ) );
 		}
 	}
 
@@ -44,6 +50,76 @@ final class Network implements Service {
 	public function assets( $hook ): void {
 		if ( '' !== $this->hook && $hook === $this->hook ) {
 			AxleUi::enqueue();
+			if ( 'sites' !== self::tab() && Doctor\Plugin::instance() ) {
+				Doctor\Plugin::instance()->page()->enqueue();
+			}
+		}
+	}
+
+	/**
+	 * A Smoke Test link on the network's Plugins screen.
+	 *
+	 * @param array $links Links.
+	 * @return array
+	 */
+	public function action_links( $links ): array {
+		$links = (array) $links;
+		if ( current_user_can( 'manage_network_options' ) ) {
+			array_unshift( $links, '<a href="' . esc_url( self::url() ) . '">' . esc_html__( 'Sites', 'axle-smoke-test' ) . '</a>' );
+		}
+
+		return $links;
+	}
+
+	/**
+	 * The screen URL.
+	 *
+	 * @param string $tab sites, server or settings.
+	 * @return string
+	 */
+	private static function url( string $tab = 'sites' ): string {
+		$url = network_admin_url( 'settings.php?page=' . self::SLUG );
+
+		return 'sites' === $tab ? $url : add_query_arg( 'tab', $tab, $url );
+	}
+
+	/**
+	 * The tabs: the sites, and the server all of them share.
+	 *
+	 * @return array<string, string> Label by tab.
+	 */
+	private static function tabs(): array {
+		$tabs = array( 'sites' => __( 'Sites', 'axle-smoke-test' ) );
+		if ( Module::visible() ) {
+			$tabs['server'] = __( 'Server', 'axle-smoke-test' );
+		}
+		if ( Doctor\Settings::may_manage_server() ) {
+			$tabs['settings'] = __( 'Settings', 'axle-smoke-test' );
+		}
+
+		return $tabs;
+	}
+
+	/**
+	 * The tab to show.
+	 *
+	 * @return string
+	 */
+	private static function tab(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks what to show.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+
+		return isset( self::tabs()[ $tab ] ) ? $tab : 'sites';
+	}
+
+	/**
+	 * The Help tab, for the server checks.
+	 */
+	public function help(): void {
+		$tab    = self::tab();
+		$doctor = Doctor\Plugin::instance();
+		if ( 'sites' !== $tab && $doctor ) {
+			$doctor->page()->help( 'settings' === $tab );
 		}
 	}
 
@@ -56,9 +132,12 @@ final class Network implements Service {
 			__( 'Smoke Test', 'axle-smoke-test' ),
 			__( 'Smoke Test', 'axle-smoke-test' ),
 			'manage_network_options',
-			'axle-smoke-test-network',
+			self::SLUG,
 			array( $this, 'render' )
 		);
+		if ( '' !== $this->hook ) {
+			add_action( 'load-' . $this->hook, array( $this, 'help' ) );
+		}
 	}
 
 	/**
@@ -98,7 +177,38 @@ final class Network implements Service {
 			wp_die( esc_html__( 'Sorry, you are not allowed to see this page.', 'axle-smoke-test' ), '', array( 'response' => 403 ) );
 		}
 
-		echo '<div class="wrap axle-ui ast-wrap"><h1 class="wp-heading-inline">' . esc_html__( 'Smoke Test', 'axle-smoke-test' ) . '</h1><hr class="wp-header-end">';
+		$tab    = self::tab();
+		$doctor = 'sites' !== $tab && Doctor\Plugin::instance() ? Doctor\Plugin::instance()->page() : null;
+		echo '<div class="wrap axle-ui ast-wrap' . ( 'sites' !== $tab ? ' ard-wrap' : '' ) . '"><h1 class="wp-heading-inline">' . esc_html__( 'Smoke Test', 'axle-smoke-test' ) . '</h1>';
+		if ( $doctor ) {
+			$doctor->status();
+		}
+		echo '<hr class="wp-header-end">';
+		Module::message();
+		if ( $doctor ) {
+			$doctor->message();
+		}
+		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Smoke Test sections', 'axle-smoke-test' ) . '">';
+		foreach ( self::tabs() as $id => $label ) {
+			printf( '<a href="%s" class="nav-tab%s"%s>%s</a>', esc_url( self::url( $id ) ), $id === $tab ? ' nav-tab-active' : '', $id === $tab ? ' aria-current="page"' : '', esc_html( $label ) );
+		}
+		echo '</nav>';
+
+		if ( 'server' === $tab ) {
+			Module::render();
+		} elseif ( 'settings' === $tab ) {
+			Module::render_settings();
+		} else {
+			$this->render_sites();
+		}
+		AxleUi::footer();
+		echo '</div>';
+	}
+
+	/**
+	 * The latest run of each site, as a table.
+	 */
+	private function render_sites(): void {
 		echo '<p class="axle-intro">' . esc_html__( 'The latest smoke test of each site. Open a site\'s Tools > Smoke Test for its runs and settings.', 'axle-smoke-test' ) . '</p>';
 		echo '<div class="axle-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Latest smoke test of each site', 'axle-smoke-test' ) . '"><table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'Site', 'axle-smoke-test' ) . '</th><th scope="col">' . esc_html__( 'Verdict', 'axle-smoke-test' ) . '</th><th scope="col">' . esc_html__( 'When', 'axle-smoke-test' ) . '</th><th scope="col">' . esc_html__( 'Change', 'axle-smoke-test' ) . '</th></tr></thead><tbody>';
 		foreach ( self::latest_per_site() as $row ) {
@@ -109,7 +219,5 @@ final class Network implements Service {
 			echo '<td>' . esc_html( $run ? Display::change( $run ) : '' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
-		AxleUi::footer();
-		echo '</div>';
 	}
 }

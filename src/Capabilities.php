@@ -86,6 +86,9 @@ class Capabilities implements Service {
 			return 'core' === $found || 'unknown' === $found ? '' : $found;
 		};
 		$add    = static function ( string $type, string $name, string $by = '' ) use ( &$types, &$owners ): void {
+			if ( self::is_server_check( $name ) ) {
+				return;
+			}
 			$types[ $type ][] = $name;
 			if ( '' !== $by ) {
 				$owners[ $type ][ $name ] = $by;
@@ -158,6 +161,24 @@ class Capabilities implements Service {
 		$filtered = apply_filters( 'axle_smoke_test_capability_snapshot', $snapshot );
 
 		return isset( $filtered['types'] ) ? $filtered : $snapshot;
+	}
+
+	/**
+	 * Whether a REST route or a cron hook belongs to the server checks, here or
+	 * in the Axle Runtime Doctor plugin they came from. Switching them off or
+	 * moving them over is a choice, not a loss.
+	 *
+	 * @param string $name Route or hook.
+	 * @return bool
+	 */
+	private static function is_server_check( string $name ): bool {
+		foreach ( array( 'axle_smoke_test_doctor_', '/axle-smoke-test/v1/doctor', 'axle_runtime_doctor_', '/axle-runtime-doctor/v1' ) as $start ) {
+			if ( 0 === strpos( $name, $start ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -235,7 +256,12 @@ class Capabilities implements Service {
 		$total   = 0;
 		$kinds   = array_unique( array_merge( array_keys( (array) ( $before['types'] ?? array() ) ), array_keys( (array) ( $after['types'] ?? array() ) ) ) );
 		foreach ( $kinds as $type ) {
-			$old = array_map( 'strval', (array) ( $before['types'][ $type ] ?? array() ) );
+			$old = array_filter(
+				array_map( 'strval', (array) ( $before['types'][ $type ] ?? array() ) ),
+				static function ( string $name ): bool {
+					return ! self::is_server_check( $name );
+				}
+			);
 			$new = array_map( 'strval', (array) ( $after['types'][ $type ] ?? array() ) );
 			// A type missing from one side (a filter changed the list) is not a loss.
 			if ( ! isset( $before['types'][ $type ], $after['types'][ $type ] ) ) {

@@ -183,6 +183,7 @@ final class Plugin {
 			new SiteHealth( $this->runs ),
 			new Privacy( $this->runs, $this->settings ),
 			new Abilities( $this->runner ),
+			new Doctor\Module(),
 		);
 
 		foreach ( $services as $service ) {
@@ -191,6 +192,7 @@ final class Plugin {
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'axle-smoke-test', new Command( $this->runner, $this->rollback, $this->cleanup, $this->culprit ) );
+			Doctor\Cli\Toggle::register();
 		}
 	}
 }

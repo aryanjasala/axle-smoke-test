@@ -11,6 +11,8 @@ use AryanX\Axle\SmokeTest\Backups;
 use AryanX\Axle\SmokeTest\Capabilities;
 use AryanX\Axle\SmokeTest\Coverage;
 use AryanX\Axle\SmokeTest\Culprit;
+use AryanX\Axle\SmokeTest\Doctor;
+use AryanX\Axle\SmokeTest\Doctor\Module;
 use AryanX\Axle\SmokeTest\Family;
 use AryanX\Axle\SmokeTest\Presets;
 use AryanX\Axle\SmokeTest\RoleUser;
@@ -120,7 +122,7 @@ final class Page implements Service {
 		$this->hook = (string) add_management_page(
 			__( 'Smoke Test', 'axle-smoke-test' ),
 			__( 'Smoke Test', 'axle-smoke-test' ),
-			Settings::capability(),
+			! current_user_can( Settings::capability() ) && Module::visible() ? Doctor\Settings::capability() : Settings::capability(),
 			self::SLUG,
 			array( $this, 'render' )
 		);
@@ -133,6 +135,12 @@ final class Page implements Service {
 	 * The Help tab: what the screen is for, and one short tab for each job it does.
 	 */
 	public function help(): void {
+		$doctor = $this->doctor_shown() ? Doctor\Plugin::instance() : null;
+		if ( $doctor ) {
+			$doctor->page()->help( 'settings' === self::tab() );
+
+			return;
+		}
 		AxleUi::help_tabs(
 			array(
 				array(
@@ -167,11 +175,12 @@ final class Page implements Service {
 	 */
 	public function action_links( $links ): array {
 		$links = (array) $links;
-		if ( current_user_can( Settings::capability() ) ) {
-			array_unshift( $links, '<a href="' . esc_url( self::url() ) . '">' . esc_html__( 'Runs', 'axle-smoke-test' ) . '</a>', '<a href="' . esc_url( self::url( array( 'tab' => 'settings' ) ) ) . '">' . esc_html__( 'Settings', 'axle-smoke-test' ) . '</a>' );
+		$own   = array();
+		foreach ( self::tabs() as $id => $label ) {
+			$own[] = '<a href="' . esc_url( self::url( 'runs' === $id ? array() : array( 'tab' => $id ) ) ) . '">' . esc_html( $label ) . '</a>';
 		}
 
-		return $links;
+		return array_merge( $own, $links );
 	}
 
 	/**
@@ -186,37 +195,149 @@ final class Page implements Service {
 		AxleUi::enqueue();
 		wp_enqueue_style( 'axle-smoke-test-admin' );
 		wp_enqueue_script( 'axle-smoke-test-admin', plugins_url( 'assets/admin.js', PLUGIN_FILE ), array( 'wp-a11y' ), VERSION, true );
+		if ( $this->doctor_shown() && Doctor\Plugin::instance() ) {
+			Doctor\Plugin::instance()->page()->enqueue();
+		}
+	}
+
+	/**
+	 * The tabs the current user may open.
+	 *
+	 * @return array<string, string> Label by tab.
+	 */
+	private static function tabs(): array {
+		$runs   = current_user_can( Settings::capability() );
+		$server = Doctor\Settings::may_manage_server();
+		$tabs   = array();
+		if ( $runs ) {
+			$tabs['runs'] = __( 'Runs', 'axle-smoke-test' );
+		}
+		if ( Module::visible() ) {
+			$tabs['server'] = __( 'Server', 'axle-smoke-test' );
+		}
+		if ( $runs || ( $server && Module::full() ) ) {
+			$tabs['settings'] = __( 'Settings', 'axle-smoke-test' );
+		}
+
+		return $tabs;
+	}
+
+	/**
+	 * The tab to show.
+	 *
+	 * @return string
+	 */
+	private static function tab(): string {
+		$tabs = self::tabs();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks what to show.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+
+		return isset( $tabs[ $tab ] ) ? $tab : (string) array_key_first( $tabs );
+	}
+
+	/**
+	 * The parts of the Settings tab the current user may open.
+	 *
+	 * @return array<string, array{0: string, 1: string}> Label and URL by section.
+	 */
+	private static function settings_sections(): array {
+		$sections = array();
+		if ( current_user_can( Settings::capability() ) ) {
+			$sections['pages'] = array( __( 'Pages and alerts', 'axle-smoke-test' ), self::url( array( 'tab' => 'settings' ) ) );
+		}
+		// The server is shared on a network, so its settings are in Network Admin.
+		if ( Module::full() && Doctor\Settings::may_manage_server() ) {
+			$sections['server'] = array( __( 'Server checks', 'axle-smoke-test' ), Doctor\Admin\Page::url( 'settings' ) );
+		}
+
+		return $sections;
+	}
+
+	/**
+	 * The part of the Settings tab to show.
+	 *
+	 * @return string
+	 */
+	private static function settings_section(): string {
+		$sections = self::settings_sections();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks what to show.
+		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '';
+
+		return isset( $sections[ $section ] ) ? $section : (string) array_key_first( $sections );
+	}
+
+	/**
+	 * Whether the server checks fill the screen: their tab or their settings.
+	 *
+	 * @return bool
+	 */
+	private function doctor_shown(): bool {
+		$tab = self::tab();
+
+		return 'server' === $tab || ( 'settings' === $tab && 'server' === self::settings_section() );
+	}
+
+	/**
+	 * A row of links between the parts of a tab.
+	 *
+	 * @param array<string, array{0: string, 1: string}> $links   Label and URL by section.
+	 * @param string                                     $current The section shown.
+	 * @param string                                     $label   What the links are, for screen readers.
+	 */
+	public static function section_links( array $links, string $current, string $label ): void {
+		$last = array_key_last( $links );
+		echo '<ul class="subsubsub" aria-label="' . esc_attr( $label ) . '">';
+		foreach ( $links as $id => $link ) {
+			echo '<li><a href="' . esc_url( $link[1] ) . '"' . ( $id === $current ? ' class="current" aria-current="page"' : '' ) . '>' . esc_html( $link[0] ) . '</a>' . ( $id === $last ? '' : ' |' ) . '</li>';
+		}
+		echo '</ul><br class="clear">';
 	}
 
 	/**
 	 * Draws the screen.
 	 */
 	public function render(): void {
-		if ( ! current_user_can( Settings::capability() ) ) {
+		$tabs = self::tabs();
+		if ( ! $tabs ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to use the smoke test.', 'axle-smoke-test' ), '', array( 'response' => 403 ) );
 		}
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only picks what to show.
-		$tab    = isset( $_GET['tab'] ) && 'settings' === $_GET['tab'] ? 'settings' : 'runs';
+		$tab = self::tab();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks what to show.
 		$run_id = isset( $_GET['run'] ) ? absint( $_GET['run'] ) : 0;
-		// phpcs:enable
+		$latest = $this->doctor_shown() ? null : $this->runner->runs()->latest();
+		$doctor = $this->doctor_shown() && Doctor\Plugin::instance() ? Doctor\Plugin::instance()->page() : null;
 
-		$latest = $this->runner->runs()->latest();
-
-		echo '<div class="wrap axle-ui ast-wrap">';
+		echo '<div class="wrap axle-ui ast-wrap' . ( $this->doctor_shown() ? ' ard-wrap' : '' ) . '">';
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Smoke Test', 'axle-smoke-test' ) . '</h1>';
 		if ( $latest ) {
 			echo '<span class="axle-status">' . wp_kses( Display::badge( (string) $latest['verdict'], (string) $latest['status'] ), Display::allowed_html() ) . '</span>';
 		}
+		if ( $doctor ) {
+			$doctor->status();
+		}
 		echo '<hr class="wp-header-end">';
 		$this->messages();
+		Module::message();
+		if ( $doctor ) {
+			$doctor->message();
+		}
 
 		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Smoke Test sections', 'axle-smoke-test' ) . '">';
-		printf( '<a href="%s" class="nav-tab%s"%s>%s</a>', esc_url( self::url() ), 'runs' === $tab ? ' nav-tab-active' : '', 'runs' === $tab ? ' aria-current="page"' : '', esc_html__( 'Runs', 'axle-smoke-test' ) );
-		printf( '<a href="%s" class="nav-tab%s"%s>%s</a>', esc_url( self::url( array( 'tab' => 'settings' ) ) ), 'settings' === $tab ? ' nav-tab-active' : '', 'settings' === $tab ? ' aria-current="page"' : '', esc_html__( 'Settings', 'axle-smoke-test' ) );
+		foreach ( $tabs as $id => $label ) {
+			printf( '<a href="%s" class="nav-tab%s"%s>%s</a>', esc_url( self::url( 'runs' === $id ? array() : array( 'tab' => $id ) ) ), $id === $tab ? ' nav-tab-active' : '', $id === $tab ? ' aria-current="page"' : '', esc_html( $label ) );
+		}
 		echo '</nav>';
 
-		if ( 'settings' === $tab ) {
+		if ( 'settings' === $tab && count( self::settings_sections() ) > 1 ) {
+			self::section_links( self::settings_sections(), self::settings_section(), __( 'Settings sections', 'axle-smoke-test' ) );
+		}
+
+		if ( 'server' === $tab ) {
+			Module::render();
+		} elseif ( $this->doctor_shown() ) {
+			Module::render_settings();
+		} elseif ( 'settings' === $tab ) {
 			echo '<p class="axle-intro">' . esc_html__( 'Choose which pages to check, how sensitive the check is and who hears about problems.', 'axle-smoke-test' ) . '</p>';
 			( new SettingsView( $this->settings, $this->runner->urls() ) )->render();
 		} elseif ( $run_id ) {
