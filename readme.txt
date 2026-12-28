@@ -4,7 +4,7 @@ Tags: smoke test, updates, rollback, performance, opcache
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -212,6 +212,9 @@ Yes, per site. Network Admin > Settings > Smoke Test shows the latest verdict of
 8. The page cache test: the cookie that makes every page skip the cache, and the plugin behind it.
 
 == Changelog ==
+
+= 1.3.0 =
+* New: check the server and find the update that made the site slower
 
 = 1.2.2 =
 * Fix: drop a deleted site's tables on multisite
