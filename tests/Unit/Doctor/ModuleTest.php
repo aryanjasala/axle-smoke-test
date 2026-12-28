@@ -25,7 +25,9 @@ final class ModuleTest extends DoctorTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->cleared = array();
-		( new \ReflectionProperty( Plugin::class, 'instance' ) )->setValue( null, null );
+		$instance = new \ReflectionProperty( Plugin::class, 'instance' );
+		$instance->setAccessible( true );
+		$instance->setValue( null, null );
 		Functions\when( 'is_multisite' )->justReturn( false );
 		Functions\when( 'get_users' )->justReturn( array() );
 		Functions\when( '_get_cron_array' )->justReturn( array() );
