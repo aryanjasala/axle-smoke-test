@@ -236,6 +236,25 @@ final class ProbeAutoloadTest extends DoctorTestCase {
 		$this->assertSame( 'unknown', $autoload->owner( 'mystery_option' )['status'] );
 	}
 
+	public function test_silence_stubs_are_not_counted_as_php_in_uploads(): void {
+		$dir = sys_get_temp_dir() . '/ard-' . uniqid();
+		mkdir( $dir . '/plugin', 0777, true );
+		file_put_contents( $dir . '/plugin/index.php', "<?php\n// Silence is golden.\n" );
+		file_put_contents( $dir . '/index.php', "<?php\n/* Silence is golden. */\n" );
+		file_put_contents( $dir . '/shell.php', "<?php\n// Silence is golden.\necho 1;\n" );
+		$found = array();
+
+		$this->assertSame( 3, Facts::count_files( $dir, '/\.php$/', 100 ) );
+		$this->assertSame( 1, Facts::count_files( $dir, '/\.php$/', 100, $found, $entries, array( Facts::class, 'is_silence_stub' ) ) );
+		$this->assertSame( array( 'shell.php' ), $found );
+
+		unlink( $dir . '/plugin/index.php' );
+		unlink( $dir . '/index.php' );
+		unlink( $dir . '/shell.php' );
+		rmdir( $dir . '/plugin' );
+		rmdir( $dir );
+	}
+
 	public function test_count_files_reports_entries_walked_in_the_same_pass(): void {
 		$dir = sys_get_temp_dir() . '/ard-walk-' . uniqid();
 		mkdir( $dir );
