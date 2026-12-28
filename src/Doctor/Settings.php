@@ -7,6 +7,8 @@
 
 namespace AryanX\Axle\SmokeTest\Doctor;
 
+use AryanX\Axle\SmokeTest\Settings as HostSettings;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -76,9 +78,32 @@ final class Settings {
 		 *
 		 * @param string $capability Default manage_options.
 		 */
-		$cap = (string) apply_filters( 'axle_smoke_test_doctor_capability', 'manage_options' );
+		$cap = (string) apply_filters( 'axle_smoke_test_doctor_capability', self::old_rule( 'capability', 'manage_options' ) );
 
 		return '' !== $cap ? $cap : 'manage_options';
+	}
+
+	/**
+	 * What a filter of the Axle Runtime Doctor plugin says about who may do what.
+	 * Without it a site that keeps the checks to fewer people would open them to
+	 * more on the day it moves over.
+	 *
+	 * @param string $name       capability or confirm_capability.
+	 * @param string $capability The default.
+	 * @return string
+	 */
+	public static function old_rule( string $name, string $capability ): string {
+		return (string) apply_filters_deprecated( 'axle_runtime_doctor_' . $name, array( $capability ), 'Axle Smoke Test 1.3.0', 'axle_smoke_test_doctor_' . $name ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The old plugin's name, on purpose.
+	}
+
+	/**
+	 * Whether the current user may see and change what belongs to the shared
+	 * server. On a network that is the network admin, not each site's admin.
+	 *
+	 * @return bool
+	 */
+	public static function may_manage_server(): bool {
+		return current_user_can( self::capability() ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) );
 	}
 
 	/**
@@ -233,16 +258,28 @@ final class Settings {
 	 */
 	public function recipients(): array {
 		$saved = trim( (string) $this->get( 'recipients' ) );
-		$list  = '' !== $saved ? self::emails( $saved ) : array( (string) get_site_option( 'admin_email', get_option( 'admin_email' ) ) );
+		$list  = '' !== $saved ? self::emails( $saved ) : self::fallback();
 
 		/**
 		 * Filters the regression alert recipients. Return an empty array for no email.
 		 *
-		 * @param string[] $recipients Default: the saved list, or the admin email.
+		 * @param string[] $recipients Default: the saved list, then Smoke Test's own alert list, then the admin email.
 		 */
 		$list = (array) apply_filters( 'axle_smoke_test_doctor_alert_recipients', $list );
 
 		return self::emails( implode( ',', array_map( 'strval', array_filter( $list, 'is_scalar' ) ) ) );
+	}
+
+	/**
+	 * Who hears about it when no addresses are saved here: on a single site
+	 * the people who get Smoke Test's other emails, else the admin.
+	 *
+	 * @return string[]
+	 */
+	private static function fallback(): array {
+		$emails = is_multisite() ? array() : self::emails( (string) ( new HostSettings() )->get( 'emails' ) );
+
+		return $emails ? $emails : array( (string) get_site_option( 'admin_email', get_option( 'admin_email' ) ) );
 	}
 
 	/**

@@ -81,7 +81,7 @@ final class OpcacheRevalidate extends BaseCheck {
 		if ( ! $validate ) {
 			$fields['details'] = array(
 				__( 'Plugin and theme updates from wp-admin only show once OPcache is flushed. Make sure every deploy and update flushes it (PHP-FPM reload, or opcache_reset() from the web server).', 'axle-smoke-test' ),
-				__( 'Axle Smoke Test can spot a deploy and check the site right after it.', 'axle-smoke-test' ),
+				__( 'Smoke Test spots a deploy and checks the site right after it. See the Runs tab.', 'axle-smoke-test' ),
 			);
 
 			return $this->result( Result::RECOMMENDED, __( 'OPcache never checks for changed files', 'axle-smoke-test' ), $fields );

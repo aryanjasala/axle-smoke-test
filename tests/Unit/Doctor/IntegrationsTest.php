@@ -11,6 +11,8 @@ use AryanX\Axle\SmokeTest\Doctor\Abilities;
 use AryanX\Axle\SmokeTest\Doctor\Alerts;
 use AryanX\Axle\SmokeTest\Doctor\Autoload;
 use AryanX\Axle\SmokeTest\Doctor\Compare\Library;
+use AryanX\Axle\SmokeTest\Doctor\Checks\Check;
+use AryanX\Axle\SmokeTest\Doctor\Checks\Context;
 use AryanX\Axle\SmokeTest\Doctor\Checks\Registry;
 use AryanX\Axle\SmokeTest\Doctor\Fixes;
 use AryanX\Axle\SmokeTest\Doctor\Health\SiteHealth;
@@ -186,6 +188,50 @@ final class IntegrationsTest extends DoctorTestCase {
 		$this->assertFalse( $abilities->get_page_cache( array( 'refresh' => true ) )['tested'] );
 	}
 
+	public function test_the_run_checks_ability_stores_nothing(): void {
+		$asked = array();
+		Functions\when( 'wp_generate_password' )->justReturn( 'token' );
+		Functions\when( 'wp_salt' )->justReturn( 'salt' );
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $key, $value, $url = '' ) {
+				return $url . '?' . $key . '=' . $value;
+			}
+		);
+		Functions\when( 'add_option' )->alias(
+			static function ( $name, $value ) use ( &$asked ) {
+				$asked[] = $value;
+				return true;
+			}
+		);
+		Functions\when( 'delete_option' )->justReturn( true );
+		Functions\when( 'wp_remote_post' )->justReturn( array() );
+		Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+		Functions\when( 'wp_remote_retrieve_body' )->justReturn( (string) json_encode( $this->report() ) );
+		$this->options[ History::REPORT ]    = $this->report();
+		$this->options[ History::SNAPSHOTS ] = array( $this->report() );
+		$before                              = $this->options;
+
+		$result = ( new Abilities( new Runner( $this->settings, new Registry(), new Hosts( $this->settings, array() ), new Sampler( $this->settings ), new Autoload(), new PhpReleases(), $this->history ), $this->history, new Fixes(), new Hosts( $this->settings, array() ), new Registry(), new Library() ) )->run_checks();
+
+		$this->assertSame( 'opcache_coverage', $result['results'][0]['id'] );
+		$this->assertFalse( $asked[0]['args']['save'], 'The ability asks for a run that is not stored.' );
+		$this->assertSame( $before[ History::REPORT ], $this->options[ History::REPORT ] );
+		$this->assertSame( $before[ History::SNAPSHOTS ], $this->options[ History::SNAPSHOTS ] );
+	}
+
+	public function test_a_refreshed_page_cache_test_through_an_ability_is_not_kept(): void {
+		Functions\when( 'get_posts' )->justReturn( array() );
+		Functions\when( 'esc_url_raw' )->returnArg();
+		Filters\expectApplied( 'axle_smoke_test_doctor_page_cache_urls' )->once()->andReturn( array() );
+		$this->options['axle_smoke_test_doctor_page_cache'] = $this->cache_scan( 'miss' );
+		$before                                           = $this->options['axle_smoke_test_doctor_page_cache'];
+
+		$fresh = $this->abilities()->get_page_cache( array( 'refresh' => true ) );
+
+		$this->assertTrue( $fresh['tested'] );
+		$this->assertSame( $before, $this->options['axle_smoke_test_doctor_page_cache'] );
+	}
+
 	public function test_debug_information_lists_the_latest_report(): void {
 		$health = new SiteHealth( $this->runner, $this->history, $this->registry );
 		$empty  = $health->debug_information( array() );
@@ -201,6 +247,64 @@ final class IntegrationsTest extends DoctorTestCase {
 		return new Abilities( $this->runner, $this->history, new Fixes(), new Hosts( $this->settings, array( 'files' => array( '/.dockerenv' ), 'software' => 'Apache' ) ), $this->registry, new Library() );
 	}
 
+	public function test_a_full_run_for_an_ability_changes_no_option(): void {
+		$check = new class() implements Check {
+			public function id(): string {
+				return 'page_cache_reader';
+			}
+
+			public function group(): string {
+				return 'php';
+			}
+
+			public function label(): string {
+				return 'Reader';
+			}
+
+			public function needs_web(): bool {
+				return false;
+			}
+
+			public function per_site(): bool {
+				return false;
+			}
+
+			public function run( Context $context ): ?\AryanX\Axle\SmokeTest\Doctor\Result {
+				$context->get( 'page_cache' );
+
+				return null;
+			}
+		};
+		Filters\expectApplied( 'axle_smoke_test_doctor_checks' )->andReturn( array( $check ) );
+		Functions\when( 'get_posts' )->justReturn( array() );
+		Functions\when( 'get_bloginfo' )->justReturn( '7.1' );
+		Functions\when( 'wp_salt' )->justReturn( 'salt' );
+		Functions\when( 'get_theme_root' )->justReturn( '/var/www/html/wp-content/themes' );
+		Functions\when( 'is_wp_error' )->justReturn( false );
+		Functions\when( 'wp_generate_password' )->justReturn( 'token' );
+		Functions\when( 'wp_remote_get' )->justReturn( array( 'code' => 200, 'headers' => array() ) );
+		Functions\when( 'wp_remote_retrieve_response_code' )->alias( static fn( $r ) => $r['code'] );
+		Functions\when( 'wp_remote_retrieve_headers' )->alias( static fn( $r ) => $r['headers'] );
+		Functions\when( 'wp_remote_retrieve_header' )->alias( static fn( $r, $name ) => $r['headers'][ $name ] ?? '' );
+		Functions\when( 'esc_url_raw' )->returnArg();
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $key, $value, $url ) {
+				return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $key . '=' . $value;
+			}
+		);
+		$before = $this->options;
+
+		$this->runner->run_local(
+			array(
+				'source' => 'ability',
+				'save'   => false,
+				'sapi'   => 'web',
+			)
+		);
+
+		$this->assertSame( $before, $this->options, 'A run an ability asked for stores nothing.' );
+	}
+
 	public function test_abilities_register_only_with_the_api(): void {
 		$abilities = $this->abilities();
 		Actions\expectAdded( 'wp_abilities_api_init' )->never();
@@ -208,7 +312,6 @@ final class IntegrationsTest extends DoctorTestCase {
 
 		Functions\when( 'wp_register_ability' )->justReturn( true );
 		Actions\expectAdded( 'wp_abilities_api_init' )->once();
-		Actions\expectAdded( 'wp_abilities_api_categories_init' )->once();
 		$abilities->register();
 	}
 

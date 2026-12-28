@@ -181,7 +181,7 @@ final class SiteHealth implements Service {
 						'status'  => Result::GOOD,
 						'summary' => __( 'The page cache has not been tested yet', 'axle-smoke-test' ),
 						'value'   => '',
-						'why'     => __( 'The test asks your key pages twice as a visitor and shows whether a cache answers. It runs once a day, and you can run it now from Smoke Test.', 'axle-smoke-test' ),
+						'why'     => __( 'The test asks your key pages twice as a visitor and shows whether a cache answers. It runs once a day, and you can run it now from Tools > Smoke Test > Server.', 'axle-smoke-test' ),
 					),
 				),
 			);
@@ -261,7 +261,7 @@ final class SiteHealth implements Service {
 		}
 
 		$info['axle-smoke-test-doctor'] = array(
-			'label'  => __( 'Axle Smoke Test', 'axle-smoke-test' ),
+			'label'  => __( 'Axle Smoke Test: server checks', 'axle-smoke-test' ),
 			'fields' => $fields,
 		);
 

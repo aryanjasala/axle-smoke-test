@@ -28,6 +28,32 @@ final class SettingsHostsFixesTest extends DoctorTestCase {
 		$this->assertSame( 'manage_network_options', Settings::capability() );
 	}
 
+	public function test_a_filter_on_the_old_capability_still_decides(): void {
+		Filters\expectApplied( 'axle_runtime_doctor_capability' )->once()->with( 'manage_options' )->andReturn( 'edit_pages' );
+		$this->assertSame( 'edit_pages', Settings::capability() );
+	}
+
+	public function test_on_a_network_the_shared_server_asks_for_the_network_admin(): void {
+		$can = array( 'manage_options' );
+		Functions\when( 'current_user_can' )->alias(
+			static function ( $cap ) use ( &$can ) {
+				return in_array( $cap, $can, true );
+			}
+		);
+
+		Functions\when( 'is_multisite' )->justReturn( false );
+		$this->assertTrue( Settings::may_manage_server() );
+
+		Functions\when( 'is_multisite' )->justReturn( true );
+		$this->assertFalse( Settings::may_manage_server(), 'A site admin of a network is not enough.' );
+
+		$can[] = 'manage_network_options';
+		$this->assertTrue( Settings::may_manage_server() );
+
+		$can = array( 'manage_network_options' );
+		$this->assertFalse( Settings::may_manage_server(), 'The capability of the checks still counts.' );
+	}
+
 	public function test_save_cleans_input_and_fires_an_action(): void {
 		Actions\expectDone( 'axle_smoke_test_doctor_settings_saved' )->once();
 		$settings = new Settings();
@@ -89,8 +115,13 @@ final class SettingsHostsFixesTest extends DoctorTestCase {
 	}
 
 	public function test_recipients_default_to_the_admin_and_are_filtered(): void {
+		Functions\when( 'is_multisite' )->justReturn( false );
 		$this->options['admin_email'] = 'admin@example.com';
 		$this->assertSame( array( 'admin@example.com' ), ( new Settings() )->recipients() );
+		$this->options['axle_smoke_test_settings'] = array( 'emails' => 'dev@example.com' );
+		$this->assertSame( array( 'dev@example.com' ), ( new Settings() )->recipients() );
+		$this->options[ Settings::OPTION ] = array( 'recipients' => 'server@example.com' );
+		$this->assertSame( array( 'server@example.com' ), ( new Settings() )->recipients() );
 
 		Filters\expectApplied( 'axle_smoke_test_doctor_alert_recipients' )->once()->andReturn( array( 'ops@example.com', 'bad', array() ) );
 		$this->assertSame( array( 'ops@example.com' ), ( new Settings() )->recipients() );

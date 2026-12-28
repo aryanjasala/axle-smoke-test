@@ -9,6 +9,9 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
+// WP-CLI can uninstall while the plugin is still loaded: the server checks may not write after this.
+defined( 'AXLE_SMOKE_TEST_DOCTOR_UNINSTALLED' ) || define( 'AXLE_SMOKE_TEST_DOCTOR_UNINSTALLED', true );
+
 /**
  * Deletes a folder and everything in it.
  *
@@ -32,6 +35,15 @@ function axle_smoke_test_uninstall_dir( string $dir ): void {
 }
 
 /**
+ * The options of the server checks, without 'axle_smoke_test_doctor'.
+ *
+ * @return string[]
+ */
+function axle_smoke_test_uninstall_doctor_options(): array {
+	return array( '', '_settings', '_snapshots', '_report', '_samples', '_php_releases', '_notice', '_imports', '_page_cache', '_updates', '_timings', '_confirmations', '_timing_lock', '_cron_lag', '_markers' );
+}
+
+/**
  * Removes Axle Smoke Test data from the current site.
  */
 function axle_smoke_test_uninstall_site(): void {
@@ -44,11 +56,18 @@ function axle_smoke_test_uninstall_site(): void {
 	foreach ( array( 'settings', 'urls', 'fingerprint', 'db_version', 'backups', 'alert_log', 'notice', 'rules', 'accepted', 'coverage', 'capabilities', 'capabilities_pending', 'store_key', 'culprit' ) as $name ) {
 		delete_option( 'axle_smoke_test_' . $name );
 	}
+	foreach ( axle_smoke_test_uninstall_doctor_options() as $name ) {
+		delete_option( 'axle_smoke_test_doctor' . $name );
+	}
 	delete_metadata( 'user', 0, 'axle_smoke_test_steps_dismissed', '', true );
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_axle_smoke_test_' ) . '%', $wpdb->esc_like( '_transient_timeout_axle_smoke_test_' ) . '%' ) );
+	// Probe tokens and probe output of the server checks.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'axle_smoke_test_doctor_probe_' ) . '%' ) );
+	wp_cache_delete( 'samples', 'axle_smoke_test_doctor' );
+	delete_transient( 'axle_smoke_test_doctor_php_files' );
 	// phpcs:enable
 
-	foreach ( array( 'axle_smoke_test_run', 'axle_smoke_test_deploy_check', 'axle_smoke_test_cleanup', 'axle_smoke_test_daily', 'axle_smoke_test_coverage_scan', 'axle_smoke_test_culprit_step' ) as $hook ) {
+	foreach ( array( 'axle_smoke_test_run', 'axle_smoke_test_deploy_check', 'axle_smoke_test_cleanup', 'axle_smoke_test_daily', 'axle_smoke_test_coverage_scan', 'axle_smoke_test_culprit_step', 'axle_smoke_test_doctor_daily', 'axle_smoke_test_doctor_timing_run' ) as $hook ) {
 		wp_unschedule_hook( $hook );
 	}
 
@@ -112,6 +131,28 @@ foreach ( (array) glob( WP_CONTENT_DIR . '/axle-smoke-test-*', GLOB_ONLYDIR ) as
 }
 if ( file_exists( WPMU_PLUGIN_DIR . '/axle-smoke-test-early.php' ) ) {
 	wp_delete_file( WPMU_PLUGIN_DIR . '/axle-smoke-test-early.php' );
+}
+
+// The must-use file of "Confirm it", when it is ours.
+$axle_smoke_test_loader = WPMU_PLUGIN_DIR . '/axle-smoke-test-doctor-confirm.php';
+if ( is_readable( $axle_smoke_test_loader ) ) {
+	$axle_smoke_test_head = file_get_contents( $axle_smoke_test_loader, false, null, 0, 2048 ); // phpcs:ignore WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the first lines of our own file.
+	if ( is_string( $axle_smoke_test_head ) && false !== strpos( $axle_smoke_test_head, 'AXLE_SMOKE_TEST_DOCTOR_CONFIRM_LOADER 1' ) ) {
+		wp_delete_file( $axle_smoke_test_loader );
+	}
+}
+
+// What each person saw last or hid on the Server tab.
+foreach ( array( 'flash', 'compare_state', 'cache_flash', 'cache_state', 'timeline_flash', 'notice_dismissed' ) as $axle_smoke_test_name ) {
+	delete_metadata( 'user', 0, 'axle_smoke_test_doctor_' . $axle_smoke_test_name, '', true );
+}
+
+// The server is shared on a network, so its data is kept once for all sites.
+delete_site_transient( 'axle_smoke_test_doctor_import_trash' );
+if ( is_multisite() ) {
+	foreach ( axle_smoke_test_uninstall_doctor_options() as $axle_smoke_test_name ) {
+		delete_site_option( 'axle_smoke_test_doctor' . $axle_smoke_test_name );
+	}
 }
 
 // Tables of sites deleted while the plugin was not loaded.

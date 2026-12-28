@@ -154,9 +154,10 @@ final class Scanner {
 	/**
 	 * Runs the test and keeps the result.
 	 *
+	 * @param bool $keep Whether to keep it. An ability only returns it.
 	 * @return array|null time, pages, traced. Null when the test is off.
 	 */
-	public static function scan(): ?array {
+	public static function scan( bool $keep = true ): ?array {
 		if ( ! self::enabled() ) {
 			return null;
 		}
@@ -196,7 +197,9 @@ final class Scanner {
 			'time'  => time(),
 			'pages' => $pages,
 		);
-		update_option( self::OPTION, $scan, false );
+		if ( $keep ) {
+			update_option( self::OPTION, $scan, false );
+		}
 
 		/**
 		 * Fires after the page cache test, with what it found.

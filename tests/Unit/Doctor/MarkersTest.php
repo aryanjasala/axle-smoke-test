@@ -39,6 +39,14 @@ final class MarkersTest extends DoctorTestCase {
 		);
 	}
 
+	public function test_a_run_an_ability_asked_for_does_not_look_at_the_server(): void {
+		$this->assertTrue( Markers::may_observe( 'web', array( 'source' => 'cron' ) ) );
+		$this->assertTrue( Markers::may_observe( 'web', 'update' ) );
+		$this->assertTrue( Markers::may_observe( 'web' ) );
+		$this->assertFalse( Markers::may_observe( 'web', array( 'source' => 'ability' ) ) );
+		$this->assertFalse( Markers::may_observe( 'cli', array( 'source' => 'cron' ) ) );
+	}
+
 	public function test_the_first_look_only_sets_the_baseline(): void {
 		$this->assertSame( array(), $this->markers->compare( $this->marks(), 1000 ) );
 		$this->assertSame( array(), Updates::all() );

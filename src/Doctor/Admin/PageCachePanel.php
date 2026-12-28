@@ -79,10 +79,10 @@ final class PageCachePanel implements Service {
 	 * @param string $action Action, without the prefix.
 	 */
 	private static function verify( string $action ): void {
-		if ( ! current_user_can( Settings::capability() ) ) {
+		check_admin_referer( 'axle_smoke_test_doctor_' . $action );
+		if ( ! Settings::may_manage_server() ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'axle-smoke-test' ), 403 );
 		}
-		check_admin_referer( 'axle_smoke_test_doctor_' . $action );
 	}
 
 	/**

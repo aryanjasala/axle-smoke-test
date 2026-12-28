@@ -54,7 +54,7 @@ final class Privacy implements Service {
 	public function add_exporter( $exporters ): array {
 		$exporters             = (array) $exporters;
 		$exporters[ self::ID ] = array(
-			'exporter_friendly_name' => __( 'Smoke Test alert recipients', 'axle-smoke-test' ),
+			'exporter_friendly_name' => __( 'Smoke Test server check alert recipients', 'axle-smoke-test' ),
 			'callback'               => array( $this, 'export' ),
 		);
 
@@ -70,7 +70,7 @@ final class Privacy implements Service {
 	public function add_eraser( $erasers ): array {
 		$erasers             = (array) $erasers;
 		$erasers[ self::ID ] = array(
-			'eraser_friendly_name' => __( 'Smoke Test alert recipients', 'axle-smoke-test' ),
+			'eraser_friendly_name' => __( 'Smoke Test server check alert recipients', 'axle-smoke-test' ),
 			'callback'             => array( $this, 'erase' ),
 		);
 
@@ -100,7 +100,7 @@ final class Privacy implements Service {
 		if ( $this->listed( (string) $email ) ) {
 			$data[] = array(
 				'group_id'    => 'axle-smoke-test-doctor',
-				'group_label' => __( 'Smoke Test', 'axle-smoke-test' ),
+				'group_label' => __( 'Smoke Test server checks', 'axle-smoke-test' ),
 				'item_id'     => 'axle-smoke-test-doctor-recipient',
 				'data'        => array(
 					array(
@@ -156,6 +156,6 @@ final class Privacy implements Service {
 
 		$text = __( 'Smoke Test checks how the server running this site is set up. It stores no data about visitors: its samples hold only counts and memory use, and the database queries it measures are stored with every value taken out. An administrator can add email addresses that get an alert when a check gets worse. Reports exported to compare two sites have paths, hostnames, email addresses and IP addresses replaced. If an administrator uses a one-time code to fetch a report from another site, this site contacts that site once, at the address in the code.', 'axle-smoke-test' );
 
-		wp_add_privacy_policy_content( __( 'Axle Smoke Test', 'axle-smoke-test' ), '<p>' . esc_html( $text ) . '</p>' );
+		wp_add_privacy_policy_content( __( 'Axle Smoke Test: server checks', 'axle-smoke-test' ), '<p>' . esc_html( $text ) . '</p>' );
 	}
 }

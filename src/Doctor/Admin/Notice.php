@@ -9,6 +9,8 @@ namespace AryanX\Axle\SmokeTest\Doctor\Admin;
 
 use AryanX\Axle\SmokeTest\Doctor\Alerts;
 use AryanX\Axle\SmokeTest\Doctor\Result;
+use AryanX\Axle\SmokeTest\Admin\Network;
+use AryanX\Axle\SmokeTest\Admin\Page as HostPage;
 use AryanX\Axle\SmokeTest\Service;
 use AryanX\Axle\SmokeTest\Doctor\Settings;
 
@@ -50,7 +52,7 @@ final class Notice implements Service {
 	 * Prints the notice.
 	 */
 	public function render(): void {
-		if ( ! current_user_can( Settings::capability() ) || ! self::on_allowed_screen() ) {
+		if ( ! Settings::may_manage_server() || ! self::on_allowed_screen() ) {
 			return;
 		}
 		$notice = $this->alerts->notice();
@@ -58,7 +60,7 @@ final class Notice implements Service {
 			return;
 		}
 
-		echo '<div class="notice notice-error is-dismissible axle-smoke-test-doctor-notice"><p><strong>' . esc_html__( 'Smoke Test: some checks got worse', 'axle-smoke-test' ) . '</strong></p><ul>';
+		echo '<div class="notice notice-error is-dismissible axle-smoke-test-doctor-notice"><p><strong>' . esc_html__( 'Smoke Test: some server checks got worse', 'axle-smoke-test' ) . '</strong></p><ul>';
 		foreach ( (array) $notice['regressions'] as $regression ) {
 			printf(
 				'<li>%1$s: %2$s</li>',
@@ -99,7 +101,7 @@ final class Notice implements Service {
 		 */
 		$screens = (array) apply_filters(
 			'axle_smoke_test_doctor_notice_screens',
-			array( 'tools_page_' . Page::SLUG, 'settings_page_' . Page::SLUG . '-network' )
+			array( 'tools_page_' . HostPage::SLUG, 'settings_page_' . Network::SLUG . '-network' )
 		);
 
 		return '' !== $id && in_array( $id, $screens, true );

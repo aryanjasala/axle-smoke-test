@@ -290,3 +290,54 @@ tr.ard-regressed td {
 .ard-recheck {
 	margin-top: 12px;
 }
+
+.ard-details li,
+.ard-evidence li {
+	overflow-wrap: anywhere;
+}
+
+/* A heading under a table that scrolls keeps its distance. */
+.ard-wrap .axle-scroll + h2,
+.ard-wrap .axle-scroll + h3 {
+	margin-top: 24px;
+}
+
+/* The links between the parts of a tab: a row that wraps without the bars core draws between them. */
+@media screen and (max-width: 782px) {
+	.ard-wrap .subsubsub {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-start;
+		gap: 0 16px;
+		margin: 8px 0 16px;
+		text-align: left;
+	}
+
+	.ard-wrap .subsubsub li {
+		margin: 0;
+		font-size: 0;
+	}
+
+	.ard-wrap .subsubsub li a {
+		display: inline-block;
+		padding: 6px 0;
+		font-size: 14px;
+	}
+}
+
+/* These tables have a column of sentences: on a phone the box scrolls instead of squeezing it to a letter a line. */
+@media screen and (max-width: 600px) {
+	.ard-cache-pages {
+		min-width: 560px;
+	}
+
+	.ard-timings {
+		min-width: 480px;
+	}
+}
+
+/* The ticket is written in English for a host's support, in every language. */
+.ard-ticket {
+	direction: ltr;
+	text-align: left;
+}

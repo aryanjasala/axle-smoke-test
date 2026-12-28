@@ -98,14 +98,20 @@ final class Schema implements Service {
 	/**
 	 * Deactivation: stops every schedule and removes the early must-use
 	 * plugin. Runs, results, settings and backups stay until uninstall.
+	 *
+	 * @param mixed $network_wide Whether it is deactivated for the whole network.
 	 */
-	public static function deactivate(): void {
+	public static function deactivate( $network_wide = false ): void {
 		foreach ( array( self::RUN_HOOK, self::DEPLOY_HOOK, self::CLEANUP_HOOK, self::DAILY_HOOK ) as $hook ) {
 			wp_clear_scheduled_hook( $hook );
 		}
 		wp_unschedule_hook( self::RUN_HOOK );
 		wp_unschedule_hook( Coverage::HOOK );
 		MuPlugin::remove();
+		// The server checks run on the main site, for the whole network.
+		if ( $network_wide || is_main_site() ) {
+			Doctor\Module::stop();
+		}
 	}
 
 	/**
