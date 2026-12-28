@@ -83,10 +83,15 @@ test.describe( 'Screenshots', () => {
 	} );
 
 	test( '7: which update made the site slower, with Confirm it', async () => {
+		test.setTimeout( 180_000 );
+		// Seeding the runs queued a timing of its own. Left in the schedule, it would run between the update and the timing this picture is about.
+		h.wpRun( 'cron', 'event', 'delete', 'axle_smoke_test_doctor_timing_run' );
 		h.seedSlowdown();
 		await page.goto( `${ SCREEN }&tab=server&section=compare&view=day` );
 		await page.locator( '.ard-slowdown' ).getByRole( 'button', { name: /Confirm it/ } ).click();
 		await expect( page.locator( '.ard-confirm-result--confirmed' ).first() ).toBeVisible();
+		await page.evaluate( () => document.querySelector( '.ard-wrap h2' ).scrollIntoView( { block: 'start' } ) );
+		await page.evaluate( () => window.scrollBy( 0, -60 ) );
 		await shot( page, 7 );
 		h.cleanupSlowdown();
 	} );
