@@ -117,6 +117,20 @@ final class ImportTest extends DoctorTestCase {
 		$this->assertSame( array( 'confirm', 'queued', 'people' ), Import::left_behind() );
 	}
 
+	public function test_it_replaces_the_empty_settings_the_sampler_creates(): void {
+		$this->options[ Settings::OPTION ] = array();
+
+		$this->assertContains( 'settings', Import::run() );
+		$this->assertSame( 'kinsta', $this->options[ Settings::OPTION ]['host'] );
+	}
+
+	public function test_it_keeps_settings_that_were_saved_here(): void {
+		$this->options[ Settings::OPTION ] = array( 'host' => 'wpengine' );
+
+		$this->assertNotContains( 'settings', Import::run() );
+		$this->assertSame( 'wpengine', $this->options[ Settings::OPTION ]['host'] );
+	}
+
 	public function test_it_leaves_nothing_behind_when_all_moves(): void {
 		$this->options['axle_runtime_doctor_settings']['confirm'] = false;
 		$this->cron = array( 1700000000 => array( 'other_hook' => array() ) );

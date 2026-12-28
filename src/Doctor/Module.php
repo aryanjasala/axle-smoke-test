@@ -45,6 +45,9 @@ final class Module implements Service {
 			add_action( 'pre_uninstall_plugin', array( self::class, 'before_uninstall' ) );
 		}
 		if ( self::old_plugin_active() ) {
+			// Its own deactivation hook, at priority 10, switches "Confirm it" off first.
+			add_action( 'deactivate_' . self::old_file(), array( self::class, 'remember_confirm' ), 5 );
+
 			return;
 		}
 		if ( ! $imported && ( self::old_plugin_listed() || ! self::import_once() ) ) {
@@ -85,6 +88,25 @@ final class Module implements Service {
 	}
 
 	/**
+	 * Notes that "Confirm it" is on in the old plugin, just before its
+	 * deactivation hook switches it off, so the message after the copy can say so.
+	 */
+	public static function remember_confirm(): void {
+		if ( Import::old_confirm_on() ) {
+			self::save( array( 'confirm' => true ) );
+		}
+	}
+
+	/**
+	 * Whether "Confirm it" was on in the old plugin when it was deactivated.
+	 *
+	 * @return bool
+	 */
+	public static function confirm_was_on(): bool {
+		return ! empty( self::saved()['confirm'] );
+	}
+
+	/**
 	 * Copies the old plugin's data right before its uninstall deletes it.
 	 *
 	 * @param mixed $file The plugin that is being uninstalled, folder/file.php.
@@ -119,7 +141,7 @@ final class Module implements Service {
 	/**
 	 * What is saved.
 	 *
-	 * @return array on (bool), imported (time), tries and started, and moved until it was shown, each once it is set.
+	 * @return array on (bool), imported (time), tries and started, confirm (was "Confirm it" on in the old plugin when it was deactivated), and moved until it was shown, each once it is set.
 	 */
 	private static function saved(): array {
 		$saved = is_multisite() ? get_site_option( self::OPTION, array() ) : get_option( self::OPTION, array() );
@@ -136,7 +158,7 @@ final class Module implements Service {
 	private static function save( array $values ): void {
 		$values = array_merge( self::saved(), $values );
 		if ( isset( $values['imported'] ) ) {
-			unset( $values['tries'], $values['started'] );
+			unset( $values['tries'], $values['started'], $values['confirm'] );
 		}
 		is_multisite() ? update_site_option( self::OPTION, $values ) : update_option( self::OPTION, $values, true );
 	}
