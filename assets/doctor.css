@@ -290,3 +290,8 @@ tr.ard-regressed td {
 .ard-recheck {
 	margin-top: 12px;
 }
+
+.ard-details li,
+.ard-evidence li {
+	overflow-wrap: anywhere;
+}

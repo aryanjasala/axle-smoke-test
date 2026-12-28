@@ -83,6 +83,7 @@ test.describe( 'Page cache', () => {
 
 	test( 'a cookie on the page is found, the plugin behind it is named, and the host fix is shown', async ( { page } ) => {
 		frontEnd( 'cookie' );
+		wp( 'option', 'update', 'ard_e2e_public', 'off' );
 		await runTest( page );
 
 		await expect( page.locator( '.ard-notice' ) ).toContainText( 'Pages send cookies or headers that stop page caching' );

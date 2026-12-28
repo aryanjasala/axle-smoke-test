@@ -4,7 +4,7 @@ const { spawnSync } = require( 'child_process' );
 const { COMPOSE_DIR } = require( './utils/config' );
 const { wp, wpEval } = require( './utils/wp-cli' );
 
-const OPTIONS = [ 'axle_smoke_test_doctor_settings', 'axle_smoke_test_doctor_snapshots', 'axle_smoke_test_doctor_report', 'axle_smoke_test_doctor_samples', 'axle_smoke_test_doctor_notice', 'axle_smoke_test_doctor_imports', 'ard_e2e_mail', 'ard_e2e_loopback', 'ard_e2e_direct', 'ard_e2e_cache', 'axle_smoke_test_doctor_page_cache', 'axle_smoke_test_doctor_updates', 'axle_smoke_test_doctor_timings', 'axle_smoke_test_doctor_confirmations', 'axle_smoke_test_doctor_timing_lock', 'ard_e2e_slow_ms', 'ard_e2e_timing_pages', 'axle_smoke_test_doctor_markers', 'axle_smoke_test_doctor_cron_lag' ];
+const OPTIONS = [ 'axle_smoke_test_doctor_settings', 'axle_smoke_test_doctor_snapshots', 'axle_smoke_test_doctor_report', 'axle_smoke_test_doctor_samples', 'axle_smoke_test_doctor_notice', 'axle_smoke_test_doctor_imports', 'ard_e2e_mail', 'ard_e2e_loopback', 'ard_e2e_public', 'ard_e2e_direct', 'ard_e2e_cache', 'axle_smoke_test_doctor_page_cache', 'axle_smoke_test_doctor_updates', 'axle_smoke_test_doctor_timings', 'axle_smoke_test_doctor_confirmations', 'axle_smoke_test_doctor_timing_lock', 'ard_e2e_slow_ms', 'ard_e2e_timing_pages', 'axle_smoke_test_doctor_markers', 'axle_smoke_test_doctor_cron_lag' ];
 const FIXTURES = '/var/www/html/wp-content/plugins/axle-smoke-test/tests/e2e/fixtures';
 
 /**
@@ -88,6 +88,8 @@ function removeSlowPlugin() {
 function installOldPlugin() {
 	wpEval( `wp_mkdir_p( WP_PLUGIN_DIR . '/axle-runtime-doctor' ); copy( WP_PLUGIN_DIR . '/axle-smoke-test/tests/e2e/fixtures/old-runtime-doctor.php', WP_PLUGIN_DIR . '/axle-runtime-doctor/axle-runtime-doctor.php' );` );
 	wpRun( 'plugin', 'activate', 'axle-runtime-doctor' );
+	// The request that activates it still runs the new plugin, which has not seen the old one yet and saves its own options.
+	reset();
 	wpEval( `update_option( 'axle_runtime_doctor_settings', array( 'host' => 'kinsta', 'confirm' => true ), false ); update_option( 'axle_runtime_doctor_snapshots', array( array( 'time' => time() - DAY_IN_SECONDS, 'host' => 'kinsta', 'results' => array(), 'counts' => array() ) ), false ); delete_option( 'axle_smoke_test_doctor' );` );
 	return '';
 }
