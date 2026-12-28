@@ -122,13 +122,28 @@ final class Page implements Service {
 		$this->hook = (string) add_management_page(
 			__( 'Smoke Test', 'axle-smoke-test' ),
 			__( 'Smoke Test', 'axle-smoke-test' ),
-			! current_user_can( Settings::capability() ) && Module::visible() ? Doctor\Settings::capability() : Settings::capability(),
+			self::menu_capability(),
 			self::SLUG,
 			array( $this, 'render' )
 		);
 		if ( '' !== $this->hook ) {
 			add_action( 'load-' . $this->hook, array( $this, 'help' ) );
 		}
+	}
+
+	/**
+	 * What opens the menu entry: the same rule that gives someone a tab.
+	 * A person who may only manage the server checks keeps the page when the
+	 * checks are off, because the Settings tab is where they turn them on.
+	 *
+	 * @return string
+	 */
+	private static function menu_capability(): string {
+		if ( current_user_can( Settings::capability() ) ) {
+			return Settings::capability();
+		}
+
+		return Module::visible() || ( Module::full() && Doctor\Settings::may_manage_server() ) ? Doctor\Settings::capability() : Settings::capability();
 	}
 
 	/**
