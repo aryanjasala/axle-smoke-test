@@ -5,6 +5,9 @@
  * - Loopback requests go to the wp service of the Docker network, since
  *   localhost:<port> inside the containers is not the web server. The option
  *   ard_e2e_loopback = off sends them nowhere, to test a blocked loopback.
+ * - The option ard_e2e_public = off stops the page cache test from calling the public
+ *   address first (the Smoke Test fixture lets that address reach the web server),
+ *   so a test can see the loopback address being used.
  * - Emails are captured into the ard_e2e_mail option instead of being sent.
  * - Application passwords work over plain HTTP.
  * - The option ard_e2e_direct = on lets direct mode call a site over http and
@@ -17,6 +20,13 @@ add_filter(
 	'axle_smoke_test_doctor_loopback_url',
 	static function () {
 		return 'off' === get_option( 'ard_e2e_loopback' ) ? 'http://127.0.0.1:9' : 'http://wp';
+	}
+);
+
+add_filter(
+	'axle_smoke_test_doctor_page_cache_public',
+	static function ( $use_public ) {
+		return 'off' === get_option( 'ard_e2e_public' ) ? false : $use_public;
 	}
 );
 
