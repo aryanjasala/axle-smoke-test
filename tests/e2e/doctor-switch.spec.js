@@ -85,6 +85,8 @@ test.describe( 'Server checks: on, off and moving over', () => {
 		expect( h.loaderInstalled() ).toBe( false );
 		// The old data stays.
 		expect( JSON.parse( wp( 'option', 'get', 'axle_runtime_doctor_settings', '--format=json' ) ).host ).toBe( 'kinsta' );
+		// The old plugin switched "Confirm it" off as it was deactivated, so the message could not rely on its option.
+		expect( JSON.parse( wp( 'option', 'get', 'axle_runtime_doctor_settings', '--format=json' ) ).confirm ).toBe( false );
 		expect( wp( 'axle-smoke-test', 'doctor', 'migrate' ) ).toContain( 'Nothing to copy' );
 
 		// One message: it does not come back.
