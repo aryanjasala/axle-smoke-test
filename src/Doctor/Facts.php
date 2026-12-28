@@ -420,9 +420,10 @@ final class Facts {
 	 * @param int      $limit   Most entries to walk.
 	 * @param array    $found   Filled with the first 20 matches, relative to the folder.
 	 * @param int|null $entries Set to the entries walked, null when the limit was reached.
+	 * @param callable $skip    Called with the path of a match, true leaves that file out.
 	 * @return int|null Null when the limit was reached.
 	 */
-	public static function count_files( string $folder, string $pattern, int $limit, array &$found = array(), ?int &$entries = null ): ?int {
+	public static function count_files( string $folder, string $pattern, int $limit, array &$found = array(), ?int &$entries = null, ?callable $skip = null ): ?int {
 		$entries = 0;
 		if ( ! is_dir( $folder ) ) {
 			return 0;
@@ -445,7 +446,7 @@ final class Facts {
 					return null;
 				}
 				$entries = $walked;
-				if ( $file->isFile() && preg_match( $pattern, $file->getFilename() ) ) {
+				if ( $file->isFile() && preg_match( $pattern, $file->getFilename() ) && ! ( $skip && $skip( $file->getPathname() ) ) ) {
 					++$count;
 					if ( count( $found ) < 20 ) {
 						$found[] = ltrim( substr( wp_normalize_path( $file->getPathname() ), strlen( wp_normalize_path( $folder ) ) ), '/' );
@@ -831,7 +832,7 @@ final class Facts {
 		$upload = wp_upload_dir( null, false );
 		$limit  = self::scan_limit();
 		$walked = 0;
-		$count  = self::count_files( (string) $upload['basedir'], '/\.(php\d?|phtml|phar)$/i', $limit, $found, $walked );
+		$count  = self::count_files( (string) $upload['basedir'], '/\.(php\d?|phtml|phar)$/i', $limit, $found, $walked, array( self::class, 'is_silence_stub' ) );
 
 		$owner   = @fileowner( ABSPATH . 'wp-settings.php' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- May be outside open_basedir.
 		$process = function_exists( 'posix_geteuid' ) ? posix_geteuid() : null;
@@ -857,6 +858,23 @@ final class Facts {
 			'disk_free'        => false !== $free ? (float) $free : null,
 			'disk_total'       => false !== $total ? (float) $total : null,
 		);
+	}
+
+	/**
+	 * Whether a PHP file is only the "Silence is golden" stub that many plugins,
+	 * this one included, put in a folder to stop it from being listed. It holds no code.
+	 *
+	 * @param string $path File.
+	 * @return bool
+	 */
+	public static function is_silence_stub( string $path ): bool {
+		$size = (int) @filesize( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that went away is not a stub.
+		if ( $size > 200 ) {
+			return false;
+		}
+		$code = (string) @file_get_contents( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- A local file of at most 200 bytes.
+
+		return '' === trim( $code ) || 1 === preg_match( '/^<\?php\s*(?:\/\/|\/\*|#)?\s*silence is golden\.?\s*(?:\*\/)?\s*(?:\?>)?\s*$/i', $code );
 	}
 
 	/**
