@@ -4,6 +4,7 @@ const { test, expect, wp } = require( './utils' );
 const { STORAGE_STATE } = require( './utils/config' );
 const { prepareSite, shot } = require( './utils/media' );
 const { seedScreens, offer, setFixture, settleRuns, resetRuns } = require( './seed' );
+const h = require( './doctor-helpers' );
 
 const SCREEN = '/wp-admin/tools.php?page=axle-smoke-test';
 
@@ -25,6 +26,9 @@ test.describe( 'Screenshots', () => {
 		offer( '' );
 		setFixture( '1.1' );
 		resetRuns();
+		h.unblacklist();
+		h.cleanupSlowdown();
+		h.reset();
 	} );
 
 	test( '1: a red run after an update, with the rollback', async () => {
@@ -62,5 +66,42 @@ test.describe( 'Screenshots', () => {
 		await page.goto( `${ SCREEN }&tab=settings` );
 		await shot( page, 5 );
 		wp( 'option', 'delete', 'axle_smoke_test_urls' );
+	} );
+
+	test( '6: the server checks, with OPcache skipping wp-content', async () => {
+		test.setTimeout( 180_000 );
+		h.installFixture();
+		h.reset();
+		wp( 'axle-smoke-test', 'doctor', 'settings', '--host=pressable' );
+		h.blacklistWpContent();
+		h.runChecks();
+		await page.goto( `${ SCREEN }&tab=server` );
+		await expect( page.locator( '#ard-check-opcache_coverage .ard-badge' ) ).toHaveText( 'Critical' );
+		await page.locator( '#ard-check-opcache_coverage .ard-why summary' ).click();
+		await shot( page, 6 );
+		h.unblacklist();
+	} );
+
+	test( '7: which update made the site slower, with Confirm it', async () => {
+		test.setTimeout( 180_000 );
+		// Seeding the runs queued a timing of its own. Left in the schedule, it would run between the update and the timing this picture is about.
+		h.wpRun( 'cron', 'event', 'delete', 'axle_smoke_test_doctor_timing_run' );
+		h.seedSlowdown();
+		await page.goto( `${ SCREEN }&tab=server&section=compare&view=day` );
+		await page.locator( '.ard-slowdown' ).getByRole( 'button', { name: /Confirm it/ } ).click();
+		await expect( page.locator( '.ard-confirm-result--confirmed' ).first() ).toBeVisible();
+		await page.evaluate( () => document.querySelector( '.ard-wrap h2' ).scrollIntoView( { block: 'start' } ) );
+		await page.evaluate( () => window.scrollBy( 0, -60 ) );
+		await shot( page, 7 );
+		h.cleanupSlowdown();
+	} );
+
+	test( '8: the page cache test, with the cookie that makes every page skip the cache', async () => {
+		h.seedPageCache( 'blocked' );
+		await page.goto( `${ SCREEN }&tab=server&section=page-cache` );
+		await expect( page.locator( '.ard-cache-pages' ) ).toBeVisible();
+		await page.evaluate( () => document.querySelector( '#ard-cache-run' ).scrollIntoView( { block: 'start' } ) );
+		await page.evaluate( () => window.scrollBy( 0, -60 ) );
+		await shot( page, 8 );
 	} );
 } );

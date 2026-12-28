@@ -1,6 +1,6 @@
 === Axle Smoke Test ===
 Contributors: aryanjasala
-Tags: smoke test, updates, rollback, monitoring, deploy
+Tags: smoke test, updates, rollback, performance, opcache
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -75,6 +75,22 @@ The run adds the cheapest in-stock product to a throwaway cart, works out the to
 
 Before each plugin or theme update, the current files are zipped (up to 100 MB each, 500 MB in all, the last 2 per item, for 14 days). A red run offers "Roll back Smoke Fixture to 1.1": it puts the old files back, clears OPcache and runs the check again. If a backup cannot be made (too big, too many files, too slow, no disk space), the update goes ahead and the run says so. Auto rollback is there too, off by default: it only acts when the errors are blamed on the updated item, and it checks the failing pages once more first. Database changes the new version made are not undone, and the run lists the version options that changed so you know. Core updates are never rolled back.
 
+**The server too:**
+
+Once a day it checks the server from inside a real web request: whether OPcache caches wp-content or skips it, whether the object cache keeps what it is given, PHP support and limits, autoloaded options, slow queries, cron and loopback. Each problem comes with the fix for your host and a support ticket to paste. Turn it off under Settings > Server checks and nothing of it runs.
+
+**Which update made the site slower:**
+
+Your key pages are timed every day and after each update. When one gets slower you read which update it was: "Home page server time went from 180 ms to 520 ms after Elementor 3.25 to 3.26 on Tuesday." If several updates came in, "Confirm it" loads the page once without one plugin to see if that plugin adds the time. Nothing is deactivated.
+
+**What stops the page cache:**
+
+The page cache test loads your key pages twice as a visitor who is not logged in, and names the cookie, header or plugin that makes them skip the cache.
+
+**Compare two servers:**
+
+Put the report of staging next to production and see what differs. Paths, hostnames, email addresses and IP addresses are taken out first.
+
 **Alerts:**
 
 Email, a webhook (generic JSON or Slack), an admin notice, and a Site Health test. The same broken page sends at most one alert an hour.
@@ -91,6 +107,7 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 = WP-CLI =
 
 * `wp axle-smoke-test run [--urls=<keys>] [--reason=<text>] [--wait]` runs a check now and exits with 1 on red.
+* `wp axle-smoke-test doctor check`, `fix <check-id>`, `history`, `slow-queries`, `timing run|list`, `updates`, `confirm <update-id>`, `page-cache`, `autoload off|on <option>`, `export`, `compare <file>` and `settings` for the server checks. `check` exits with 1 when a check is critical. `doctor on`, `off` and `migrate` switch them and copy the data of Axle Runtime Doctor, which has to be deactivated first (`wp plugin deactivate axle-runtime-doctor`).
 * `wp axle-smoke-test list`, `show <id>`, `urls list|add|remove`, `rules list|set|clear`, `findings accept|restore`, `suggestions list|add`, `coverage status|rescan`, `role-checks status|on|off`, `baseline accept <run-id> [--url-key=<key>]`, `rollback <run-id> [--item=<plugin>]`, `backups list|purge` and `purge`.
 
 = For developers =
@@ -103,17 +120,21 @@ Every default, limit, list and message has a filter, and every step fires an act
 
 == Privacy ==
 
-Runs remember which administrator started them. Page contents are never stored: only a hash, a text fingerprint and a short outline of each page. Runs are deleted after 30 days (or 200 runs). Alert emails go to the addresses you set. The webhook URL and the basic-auth password are stored encrypted. The plugin adds text to Settings > Privacy and takes part in Export and Erase Personal Data.
+Runs remember which administrator started them. Page contents are never stored: only a hash, a text fingerprint and a short outline of each page. Runs are deleted after 30 days (or 200 runs). Alert emails go to the addresses you set. The webhook URL and the basic-auth password are stored encrypted. The plugin adds text to Settings > Privacy and takes part in Export and Erase Personal Data. The server checks store counts, memory use and query shapes with every value taken out, never visitor data. Their alert addresses are part of Export and Erase Personal Data too.
 
 == External services ==
 
-None by default. The plugin only loads pages of your own site. If you add a webhook URL in the settings, a red (or, if you ask, amber) run sends the site URL, the run's verdict, what changed and the broken pages to that URL. That is a service you choose and run; its terms and privacy policy apply.
+None by default, apart from your own site. If you add a webhook URL in the settings, a red (or, if you ask, amber) run sends the site URL, the run's verdict, what changed and the broken pages to that URL. That is a service you choose and run; its terms and privacy policy apply.
+
+The PHP patch-level check can compare your PHP version with the release list on php.net. It is **off by default**. When you turn it on in the settings, the plugin requests https://www.php.net/releases/index.php?json&version=<major> at most once a week, from the server, while the checks run. Nothing about your site is sent: the request only names the PHP major version, such as 8. php.net's terms: https://www.php.net/license/ and privacy policy: https://www.php.net/privacy.php.
+
+Direct mode, for comparing two sites, makes one request when an administrator pastes a one-time code under Compare with another site and chooses "Fetch the report". The request goes to the site address inside the code, over https, and carries only the code's token. The other site answers with its server report, which has paths, hostnames, email addresses and IP addresses replaced. Nothing is sent without that action, and you can turn direct mode off with the axle_smoke_test_doctor_direct_enabled filter.
 
 == Frequently Asked Questions ==
 
 = Does it slow my site down? =
 
-No. Nothing runs on normal page views. A run makes one request per key URL (and a HEAD request per script and stylesheet on them) after a change, in the background.
+No. The page checks run in the background after a change, one request per key URL and a HEAD request per script and stylesheet on it. The server checks run once a day, and note cache hits and peak memory on 1 in 50 front-end requests. You can turn that sample off, or the server checks as a whole.
 
 = My host blocks loopback requests. =
 
@@ -149,7 +170,27 @@ Yes, one test user for the role you pick, flagged as the plugin's. It has a rand
 
 = Which files does it write? =
 
-Before each plugin or theme update it zips the current folder into `uploads/axle-smoke-test-<random>/backups/`, a folder with a random name that is closed to the web with deny rules. Worker screenshots go into the same folder. A rollback puts the old files back into the plugin or theme folder, the way core's updater does, through a temporary folder in `wp-content/upgrade`. If you press "Install the early collector" it also adds one small file, `mu-plugins/axle-smoke-test-early.php`, which you can remove from the same screen. Uninstalling removes all of it.
+Before each plugin or theme update it zips the current folder into `uploads/axle-smoke-test-<random>/backups/`, a folder with a random name that is closed to the web with deny rules. Worker screenshots go into the same folder. A rollback puts the old files back into the plugin or theme folder, the way core's updater does, through a temporary folder in `wp-content/upgrade`. If you press "Install the early collector" it also adds one small file, `mu-plugins/axle-smoke-test-early.php`, which you can remove from the same screen. "Confirm it", off by default, adds `mu-plugins/axle-smoke-test-doctor-confirm.php` while it is on. Uninstalling removes all of it.
+
+= I use Axle Runtime Doctor. What now? =
+
+Its checks are part of Smoke Test now. Open Tools > Smoke Test > Server and use the Deactivate link on the card, or deactivate Runtime Doctor on the Plugins screen. Smoke Test copies settings, history, timings and saved reports on the next page you open and says what it could not move. "Confirm it" starts switched off, so turn it on again if you use it.
+
+= Does Confirm it deactivate a plugin? =
+
+No. It loads one page, once, from the server, without one plugin, through a must-use file that reads a single-use token. The plugin stays active and every visitor gets it. The file is only written when you turn Confirm it on, and it is removed when you turn it off, turn the server checks off, deactivate Smoke Test or delete it.
+
+= The checks say the site could not call itself. =
+
+The loopback request goes to your home URL from the server. If the server cannot reach its own public address, point the probe somewhere it can with the axle_smoke_test_doctor_loopback_url filter, for example http://127.0.0.1.
+
+= Is an exported report safe to send? =
+
+It holds each check's verdict and a list of PHP, OPcache and WordPress settings. Paths, hostnames, email addresses and IP addresses are replaced, and check details and raw data are left out. Read the file before you send it: you know your own site best. The axle_smoke_test_doctor_export_replacements filter replaces other text, such as a private hostname.
+
+= How does the page cache test know which plugin sets a cookie? =
+
+Often it does not, and it says so. A call to nocache_headers() from a plugin or theme is seen for sure. A cookie, a session or DONOTCACHEPAGE is only placed in the WordPress hook where it appeared. If one plugin has code on that hook, the result says "probably" that plugin. If several do, it lists them as "one of these". A cookie name that matches a known plugin, such as WooCommerce, adds a note that the name points at it.
 
 = Does it send anything to another site? =
 
@@ -157,7 +198,7 @@ No. See External services above.
 
 = Does it work on multisite? =
 
-Yes, per site. Network Admin > Settings > Smoke Test shows the latest verdict of every site.
+Yes, per site. Network Admin > Settings > Smoke Test shows the latest verdict of every site. The server is shared by all sites, so its checks and settings are on that network screen, for network admins. Admins of a single site get no server screen.
 
 == Screenshots ==
 
@@ -166,6 +207,9 @@ Yes, per site. Network Admin > Settings > Smoke Test shows the latest verdict of
 3. Right after an update on the Plugins screen, the check runs and shows the verdict.
 4. An amber run: a new JavaScript error, found by the check in your browser.
 5. Settings: key URLs, what to check and how to be told.
+6. Server: the checks, with OPcache skipping wp-content and the blacklist that causes it.
+7. Which update made the site slower, named on the timeline.
+8. The page cache test: the cookie that makes every page skip the cache, and the plugin behind it.
 
 == Changelog ==
 
