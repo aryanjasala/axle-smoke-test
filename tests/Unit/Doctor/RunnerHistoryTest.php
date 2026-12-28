@@ -8,6 +8,7 @@
 namespace AryanX\Axle\SmokeTest\Tests\Unit\Doctor;
 
 use AryanX\Axle\SmokeTest\Doctor\Admin\Notice;
+use AryanX\Axle\SmokeTest\Doctor\Admin\Page;
 use AryanX\Axle\SmokeTest\Doctor\Alerts;
 use AryanX\Axle\SmokeTest\Doctor\Autoload;
 use AryanX\Axle\SmokeTest\Doctor\Checks\Check;
@@ -125,6 +126,33 @@ final class RunnerHistoryTest extends DoctorTestCase {
 		$this->assertCount( 1, $this->options[ History::SNAPSHOTS ] );
 		$this->assertSame( 'critical', $this->options[ History::SNAPSHOTS ][0]['results']['b']['status'] );
 		$this->assertSame( $report['results'], $this->options[ History::REPORT ]['results'] );
+	}
+
+	public function test_a_retest_on_one_network_site_stays_out_of_the_shared_report(): void {
+		$runner = $this->runner( array( $this->stub( 'a', 'critical' ) ) );
+		$page   = ( new \ReflectionClass( Page::class ) )->newInstanceWithoutConstructor();
+		foreach ( array(
+			'runner'  => $runner,
+			'history' => new History( new Alerts( new Settings() ) ),
+		) as $name => $value ) {
+			$property = new \ReflectionProperty( Page::class, $name );
+			$property->setAccessible( true );
+			$property->setValue( $page, $value );
+		}
+		$stored = array(
+			'time'    => 1,
+			'counts'  => array( 'good' => 1 ),
+			'results' => array( 'a' => array( 'status' => 'good' ) ),
+		);
+
+		$this->options[ History::REPORT ] = $stored;
+		Functions\when( 'is_main_site' )->justReturn( false );
+		$page->refresh( 'a' );
+		$this->assertSame( $stored, $this->options[ History::REPORT ] );
+
+		Functions\when( 'is_main_site' )->justReturn( true );
+		$page->refresh( 'a' );
+		$this->assertSame( 'critical', $this->options[ History::REPORT ]['results']['a']['status'] );
 	}
 
 	public function test_a_partial_run_is_not_stored(): void {

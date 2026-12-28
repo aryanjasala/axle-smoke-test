@@ -1057,9 +1057,16 @@ final class Page implements Service {
 	/**
 	 * Runs one check again and updates it in the stored report.
 	 *
+	 * The stored report belongs to the network and comes from its main site.
+	 * The other sites run their own checks each time the screen opens, so
+	 * their results stay out of it.
+	 *
 	 * @param string $id Check ID.
 	 */
 	public function refresh( string $id ): void {
+		if ( ! is_main_site() ) {
+			return;
+		}
 		$report = $this->history->latest();
 		if ( ! $report ) {
 			return;
