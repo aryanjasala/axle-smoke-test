@@ -16,16 +16,22 @@ namespace {
 			/** @var string[] */
 			public static $lines = array();
 
+			/** @var array What went to standard output, with tables as array( format, items ). */
+			public static $out = array();
+
 			public static function reset() {
 				self::$lines = array();
+				self::$out   = array();
 			}
 
 			public static function line( $message = '' ) {
 				self::$lines[] = (string) $message;
+				self::$out[]   = $message;
 			}
 
 			public static function log( $message = '' ) {
 				self::$lines[] = (string) $message;
+				self::$out[]   = $message;
 			}
 
 			public static function print_value( $value, $args = array() ) {
@@ -34,6 +40,7 @@ namespace {
 
 			public static function success( $message ) {
 				self::$lines[] = 'Success: ' . $message;
+				self::$out[]   = 'Success: ' . $message;
 			}
 
 			public static function warning( $message ) {
@@ -42,6 +49,10 @@ namespace {
 
 			public static function error( $message ) {
 				throw new \RuntimeException( (string) $message );
+			}
+
+			public static function halt( $code ) {
+				throw new \RuntimeException( 'Halt ' . (int) $code );
 			}
 		}
 	}

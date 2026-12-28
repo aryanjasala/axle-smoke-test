@@ -1,0 +1,292 @@
+/* Tools > Smoke Test. Layout that only this plugin needs. */
+
+.ard-host-card .ard-run-form {
+	margin-top: 16px;
+}
+
+.ard-evidence {
+	margin-top: 4px;
+}
+
+.ard-running .spinner {
+	float: none;
+	margin: 0 6px 0 0;
+}
+
+.ard-group {
+	margin-top: 24px;
+}
+
+.ard-group > .axle-card__title {
+	margin-bottom: 8px;
+}
+
+.ard-check {
+	margin: 0 0 8px;
+}
+
+.ard-check-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 12px;
+}
+
+.ard-check-title {
+	margin: 0;
+	font-size: 14px;
+}
+
+.ard-check-summary {
+	flex-basis: 100%;
+	margin: 4px 0 0;
+}
+
+.ard-inferred {
+	font-style: italic;
+}
+
+.ard-values {
+	margin: 8px 0;
+}
+
+.ard-check details {
+	margin-top: 8px;
+}
+
+.ard-check summary {
+	cursor: pointer;
+}
+
+.ard-ticket-label {
+	display: block;
+	margin-top: 8px;
+	font-weight: 600;
+}
+
+.ard-ticket {
+	font-family: Consolas, Monaco, monospace;
+	font-size: 12px;
+}
+
+.ard-autoload {
+	margin: 10px 0;
+}
+
+.ard-autoload caption {
+	text-align: start;
+	font-weight: 600;
+	padding: 6px 0;
+}
+
+.ard-inline-form {
+	display: inline;
+}
+
+.ard-spark {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin: 0;
+	list-style: none;
+}
+
+.ard-spark-dot {
+	width: 10px;
+	height: 18px;
+	margin: 0;
+	background: var(--axle-neutral-line);
+}
+
+.ard-spark-dot--good {
+	background: var(--axle-good-line);
+}
+
+.ard-spark-dot--info {
+	background: var(--axle-info-line);
+}
+
+.ard-spark-dot--recommended {
+	background: var(--axle-warning-line);
+}
+
+.ard-spark-dot--critical {
+	background: var(--axle-error-line);
+}
+
+tr.ard-regressed th,
+tr.ard-regressed td {
+	background: var(--axle-error-bg);
+}
+
+.ard-slow .ard-sql {
+	display: block;
+	white-space: pre-wrap;
+	word-break: break-word;
+	font-size: 12px;
+}
+
+.ard-pick select {
+	max-width: 100%;
+}
+
+.ard-compare-title,
+.ard-compare-more {
+	margin-top: 24px;
+}
+
+.ard-compare-more summary {
+	cursor: pointer;
+}
+
+.ard-compare td,
+.ard-compare th {
+	vertical-align: top;
+}
+
+.ard-import textarea,
+.ard-json textarea {
+	font-size: 12px;
+}
+
+.ard-fetch .spinner {
+	float: none;
+	margin: 0 6px;
+}
+
+.ard-saved .axle-confirm {
+	margin-top: 8px;
+}
+
+.ard-cache-form {
+	align-items: center;
+}
+
+.ard-cache-form .spinner {
+	float: none;
+	margin: 0 6px;
+}
+
+.ard-cache-pages td,
+.ard-cache-pages th {
+	vertical-align: top;
+}
+
+.ard-cache-pages td ul {
+	margin: 0;
+	padding-left: 18px;
+}
+
+.ard-cache-details {
+	list-style: disc;
+	padding-left: 20px;
+}
+
+/* Which update made the site slower: the timeline, a slowdown and the Confirm it result. */
+.ard-views {
+	margin: 0 0 8px;
+}
+
+.ard-measure {
+	margin: 8px 0 16px;
+}
+
+.ard-slowdown {
+	margin: 0 0 16px;
+	padding: 8px 12px;
+	border-left: 4px solid #dba617;
+	background: #fcf9e8;
+}
+
+.ard-slowdown p {
+	margin: 4px 0;
+}
+
+.ard-candidates {
+	margin: 4px 0 4px 20px;
+	list-style: disc;
+}
+
+.ard-confirm-result {
+	display: inline-block;
+	margin-right: 8px;
+}
+
+.ard-confirm-result--confirmed {
+	font-weight: 600;
+}
+
+.ard-timeline {
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ard-tl {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 8px;
+	margin: 0;
+	padding: 6px 0;
+	border-top: 1px solid #dcdcde;
+}
+
+.ard-tl-time {
+	min-width: 8em;
+	color: #50575e;
+}
+
+.ard-slow-details {
+	margin: 8px 0;
+}
+
+.ard-slow-details summary {
+	cursor: pointer;
+}
+
+/* Fields stay inside their card on a phone. */
+@media screen and (max-width: 782px) {
+	.ard-wrap .form-table td input.regular-text,
+	.ard-wrap .form-table td input.large-text,
+	.ard-wrap .form-table td textarea,
+	.ard-wrap .form-table td input[type="file"] {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+	}
+
+	.ard-wrap .form-table,
+	.ard-wrap .form-table tbody,
+	.ard-wrap .form-table tr {
+		display: block;
+		width: auto;
+	}
+
+	.ard-wrap .form-table td {
+		padding-right: 0;
+		padding-left: 0;
+	}
+}
+
+/* Screen-reader text is absolutely positioned: without a positioned parent it sits outside the scrolling box and widens the page on older WordPress. */
+.ard-wrap .axle-scroll {
+	position: relative;
+}
+
+.ard-snippet-title {
+	margin: 16px 0 6px;
+}
+
+.ard-snippet-table code {
+	word-break: break-word;
+}
+
+.ard-rollback {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.ard-recheck {
+	margin-top: 12px;
+}

@@ -1,0 +1,26 @@
+{
+  "hosts": {
+    "wpengine": { "policy": "support", "note": "WP Engine sets PHP and OPcache limits per plan. Ask support to change them." },
+    "pressable": { "policy": "support", "note": "Pressable manages PHP settings. Ask support to change them." },
+    "kinsta": { "policy": "panel", "panel": "MyKinsta > Sites > your site > Tools > PHP. Some limits are on the Tools page, the rest need support.", "files": false },
+    "wpcom": { "policy": "support", "note": "WordPress.com sets PHP limits for you. They cannot be changed." },
+    "vip": { "policy": "support", "note": "WordPress VIP sets PHP limits for the platform. They cannot be changed per site." },
+    "pantheon": { "policy": "support", "note": "Pantheon sets PHP limits per plan. Memory and OPcache cannot be changed from the site." },
+    "godaddy": { "policy": "panel", "panel": "GoDaddy cPanel > Select PHP Version > Options (managed WordPress: ask support).", "files": true },
+    "flywheel": { "policy": "support", "note": "Flywheel sets PHP limits. Ask support to change them." },
+    "siteground": { "policy": "panel", "panel": "Site Tools > Devs > PHP Manager > PHP Variables.", "files": false },
+    "cloudways": { "policy": "panel", "panel": "Cloudways Platform > Application > Settings & Packages > PHP-FPM Settings.", "files": false },
+    "hostinger": { "policy": "panel", "panel": "hPanel > Advanced > PHP Configuration > PHP Options.", "files": true },
+    "cpanel": { "policy": "panel", "panel": "cPanel > Select PHP Version > Options (or MultiPHP INI Editor).", "files": true },
+    "plesk": { "policy": "panel", "panel": "Plesk > Websites & Domains > PHP Settings. Add other lines under Additional configuration directives.", "files": true },
+    "ddev": { "policy": "files", "file": ".ddev/php/99-axle.ini in the project, then run ddev restart" },
+    "local": { "policy": "files", "file": "Local > the site > Go to site folder > conf/php/php.ini.hbs, then restart the site" },
+    "docker": { "policy": "files", "file": "a .ini file mounted into /usr/local/etc/php/conf.d/ in the container, then restart it" }
+  },
+  "servers": {
+    "apache": { "file": "a new file in the PHP conf.d folder, for example /etc/php/8.x/apache2/conf.d/99-axle.ini", "restart": "Reload Apache: apachectl graceful" },
+    "nginx": { "file": "a new file in the PHP-FPM conf.d folder, for example /etc/php/8.x/fpm/conf.d/99-axle.ini", "restart": "Reload PHP-FPM: systemctl reload php8.x-fpm" },
+    "litespeed": { "file": "a new file in the lsphp conf.d folder, for example /usr/local/lsws/lsphp8x/etc/php/8.x/mods-available/99-axle.ini", "restart": "Restart LiteSpeed: systemctl restart lsws" },
+    "": { "file": "php.ini, or a new file in the PHP conf.d folder", "restart": "Restart PHP or the web server" }
+  }
+}
