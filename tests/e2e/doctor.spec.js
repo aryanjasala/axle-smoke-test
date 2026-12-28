@@ -296,7 +296,7 @@ test.describe( 'Axle Smoke Test', () => {
 		await page.goto( '/wp-admin/site-health.php' );
 		await expect( page.locator( '#health-check-site-status-good' ) ).toContainText( 'OPcache caches core and wp-content', { timeout: 30_000 } );
 		await page.goto( '/wp-admin/site-health.php?tab=debug' );
-		await expect( page.locator( '#health-check-accordion-block-axle-smoke-test' ) ).toContainText( 'OPcache coverage' );
+		await expect( page.locator( '#health-check-accordion-block-axle-smoke-test-doctor' ) ).toContainText( 'OPcache coverage' );
 	} );
 
 	test( 'an editor is refused on the screen, the REST routes, the probe and the abilities', async ( { browser } ) => {
@@ -328,8 +328,8 @@ test.describe( 'Axle Smoke Test', () => {
 		test.skip( h.wpOlderThan( '6.9' ), 'The Abilities API arrived in WordPress 6.9.' );
 		wpEval( `add_option( 'ard_e2e_big2', str_repeat( 'y', 150 * 1024 ), '', true );` );
 		try {
-			const base = '/wp-abilities/v1/abilities/axle-smoke-test';
-			const run = await rest( 'GET', `${ base }/run-checks/run?input[group]=php` );
+			const base = '/wp-abilities/v1/abilities/axle-smoke-test/doctor-';
+			const run = await rest( 'GET', `${ base }run-checks/run?input[group]=php` );
 			expect( run.status ).toBe( 200 );
 			expect( run.body.sapi ).toBe( 'web' );
 			expect( run.body.results.map( ( row ) => row.id ) ).toContain( 'php_branch' );
@@ -338,13 +338,13 @@ test.describe( 'Axle Smoke Test', () => {
 			expect( h.wpRun( 'option', 'get', 'axle_smoke_test_doctor_snapshots' ).status ).toBe( 1 );
 
 			h.runChecks();
-			const report = await rest( 'GET', `${ base }/get-report/run` );
+			const report = await rest( 'GET', `${ base }get-report/run` );
 			expect( report.body.results.find( ( row ) => 'opcache_coverage' === row.id ).status ).toBe( 'good' );
 
-			const fix = await rest( 'GET', `${ base }/get-fix/run?input[check]=cron_mode&input[host]=cpanel` );
+			const fix = await rest( 'GET', `${ base }get-fix/run?input[check]=cron_mode&input[host]=cpanel` );
 			expect( fix.body ).toMatchObject( { check: 'cron_mode', host: 'cPanel', where: 'cPanel > Cron Jobs' } );
 
-			const slow = await rest( 'GET', `${ base }/list-slow-queries/run?input[limit]=3` );
+			const slow = await rest( 'GET', `${ base }list-slow-queries/run?input[limit]=3` );
 			expect( slow.body.queries.length ).toBeLessThanOrEqual( 3 );
 			expect( slow.body.pages.length ).toBeGreaterThan( 0 );
 

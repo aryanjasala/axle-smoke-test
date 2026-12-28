@@ -330,7 +330,7 @@ final class Module implements Service {
 		if ( is_array( $moved ) && Settings::may_manage_server() ) {
 			$text = __( 'Runtime Doctor is no longer active and its data is here. Its settings are under Settings > Server checks.', 'axle-smoke-test' );
 			$left = self::left_text( (array) ( $moved['left'] ?? array() ) );
-			echo '<div class="notice notice-' . ( '' === $left ? 'success' : 'warning' ) . ' is-dismissible" role="status"><p>' . esc_html( $text ) . '</p>';
+			echo '<div class="notice notice-' . ( '' === $left ? 'success' : 'warning' ) . ' ard-moved is-dismissible" role="status"><p>' . esc_html( $text ) . '</p>';
 			if ( '' !== $left ) {
 				echo '<p>' . esc_html( $left ) . '</p>';
 			}
