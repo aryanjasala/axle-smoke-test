@@ -49,14 +49,28 @@ final class Markers implements Service {
 	}
 
 	/**
-	 * Looks at the server, in a web request only.
+	 * Looks at the server, in a web request only. A run an ability asked for
+	 * is read-only: it neither sets the baseline nor logs a change.
+	 *
+	 * @param mixed $report The report of a finished run, or what started a timing run.
 	 */
-	public function observe(): void {
-		if ( 'web' !== Runner::sapi() ) {
+	public function observe( $report = null ): void {
+		if ( ! self::may_observe( Runner::sapi(), $report ) ) {
 			return;
 		}
 
 		$this->compare( self::current(), time() );
+	}
+
+	/**
+	 * Whether a look at the server is allowed: in a web request, and not for a run an ability asked for.
+	 *
+	 * @param string $sapi   web or cli.
+	 * @param mixed  $report The report of a finished run, or what started a timing run.
+	 * @return bool
+	 */
+	public static function may_observe( string $sapi, $report = null ): bool {
+		return 'web' === $sapi && ! ( is_array( $report ) && 'ability' === ( $report['source'] ?? '' ) );
 	}
 
 	/**

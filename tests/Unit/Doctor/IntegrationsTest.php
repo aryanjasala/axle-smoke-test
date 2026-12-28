@@ -11,6 +11,8 @@ use AryanX\Axle\SmokeTest\Doctor\Abilities;
 use AryanX\Axle\SmokeTest\Doctor\Alerts;
 use AryanX\Axle\SmokeTest\Doctor\Autoload;
 use AryanX\Axle\SmokeTest\Doctor\Compare\Library;
+use AryanX\Axle\SmokeTest\Doctor\Checks\Check;
+use AryanX\Axle\SmokeTest\Doctor\Checks\Context;
 use AryanX\Axle\SmokeTest\Doctor\Checks\Registry;
 use AryanX\Axle\SmokeTest\Doctor\Fixes;
 use AryanX\Axle\SmokeTest\Doctor\Health\SiteHealth;
@@ -243,6 +245,64 @@ final class IntegrationsTest extends DoctorTestCase {
 
 	private function abilities(): Abilities {
 		return new Abilities( $this->runner, $this->history, new Fixes(), new Hosts( $this->settings, array( 'files' => array( '/.dockerenv' ), 'software' => 'Apache' ) ), $this->registry, new Library() );
+	}
+
+	public function test_a_full_run_for_an_ability_changes_no_option(): void {
+		$check = new class() implements Check {
+			public function id(): string {
+				return 'page_cache_reader';
+			}
+
+			public function group(): string {
+				return 'php';
+			}
+
+			public function label(): string {
+				return 'Reader';
+			}
+
+			public function needs_web(): bool {
+				return false;
+			}
+
+			public function per_site(): bool {
+				return false;
+			}
+
+			public function run( Context $context ): ?\AryanX\Axle\SmokeTest\Doctor\Result {
+				$context->get( 'page_cache' );
+
+				return null;
+			}
+		};
+		Filters\expectApplied( 'axle_smoke_test_doctor_checks' )->andReturn( array( $check ) );
+		Functions\when( 'get_posts' )->justReturn( array() );
+		Functions\when( 'get_bloginfo' )->justReturn( '7.1' );
+		Functions\when( 'wp_salt' )->justReturn( 'salt' );
+		Functions\when( 'get_theme_root' )->justReturn( '/var/www/html/wp-content/themes' );
+		Functions\when( 'is_wp_error' )->justReturn( false );
+		Functions\when( 'wp_generate_password' )->justReturn( 'token' );
+		Functions\when( 'wp_remote_get' )->justReturn( array( 'code' => 200, 'headers' => array() ) );
+		Functions\when( 'wp_remote_retrieve_response_code' )->alias( static fn( $r ) => $r['code'] );
+		Functions\when( 'wp_remote_retrieve_headers' )->alias( static fn( $r ) => $r['headers'] );
+		Functions\when( 'wp_remote_retrieve_header' )->alias( static fn( $r, $name ) => $r['headers'][ $name ] ?? '' );
+		Functions\when( 'esc_url_raw' )->returnArg();
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $key, $value, $url ) {
+				return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $key . '=' . $value;
+			}
+		);
+		$before = $this->options;
+
+		$this->runner->run_local(
+			array(
+				'source' => 'ability',
+				'save'   => false,
+				'sapi'   => 'web',
+			)
+		);
+
+		$this->assertSame( $before, $this->options, 'A run an ability asked for stores nothing.' );
 	}
 
 	public function test_abilities_register_only_with_the_api(): void {
