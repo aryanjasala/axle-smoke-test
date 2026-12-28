@@ -73,4 +73,56 @@ final class PageLinksTest extends SmokeTestCase {
 
 		$this->assertSame( array(), $this->links() );
 	}
+
+	/**
+	 * The capability the Tools menu entry asks for.
+	 *
+	 * @return string
+	 */
+	private function menu_capability(): string {
+		$settings = new Settings();
+		$runner   = new Runner( $settings, new FakeRuns(), new Urls( $settings ), new Checker( $settings, new Attribution( array() ) ), new Attribution( array() ) );
+		$asked    = '';
+		Functions\when( 'add_management_page' )->alias(
+			static function ( $title, $menu, $capability ) use ( &$asked ) {
+				$asked = $capability;
+				return 'tools_page_axle-smoke-test';
+			}
+		);
+		( new Page( $settings, $runner, new Rollback( $settings, $runner ) ) )->menu();
+
+		return $asked;
+	}
+
+	public function test_someone_without_update_plugins_opens_the_page_while_the_checks_are_off(): void {
+		$this->options[ Module::OPTION ] = array( 'on' => false );
+		$this->caps                      = array( 'manage_options' => true );
+
+		$this->assertSame( 'manage_options', $this->menu_capability(), 'The Settings tab is where the checks are turned on again.' );
+	}
+
+	public function test_someone_without_update_plugins_opens_the_page_while_the_checks_are_on(): void {
+		$this->caps = array( 'manage_options' => true );
+
+		$this->assertSame( 'manage_options', $this->menu_capability() );
+	}
+
+	public function test_the_runs_capability_is_kept_for_someone_who_has_it(): void {
+		$this->options[ Module::OPTION ] = array( 'on' => false );
+		$this->caps                      = array(
+			'manage_options' => true,
+			'update_plugins' => true,
+		);
+
+		$this->assertSame( 'update_plugins', $this->menu_capability() );
+	}
+
+	public function test_a_site_admin_of_a_network_does_not_get_the_page_by_the_server_rule(): void {
+		Functions\when( 'is_multisite' )->justReturn( true );
+		Functions\when( 'is_network_admin' )->justReturn( false );
+		$this->options[ Module::OPTION ] = array( 'on' => false );
+		$this->caps                      = array( 'manage_options' => true );
+
+		$this->assertSame( 'update_plugins', $this->menu_capability() );
+	}
 }

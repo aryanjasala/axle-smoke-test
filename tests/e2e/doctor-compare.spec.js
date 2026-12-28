@@ -254,21 +254,21 @@ test.describe( 'Compare two sites', () => {
 
 		test.skip( h.wpOlderThan( '6.9' ), 'The Abilities API arrived in WordPress 6.9.' );
 		const other = otherSite();
-		const base = '/wp-abilities/v1/abilities/axle-smoke-test';
-		const exported = await rest( 'GET', `${ base }/export-report/run` );
+		const base = '/wp-abilities/v1/abilities/axle-smoke-test/doctor-';
+		const exported = await rest( 'GET', `${ base }export-report/run` );
 		expect( exported.status ).toBe( 200 );
 		expect( exported.body.format ).toBe( 'axle-runtime-doctor-report' );
 
 		h.wpRun( 'axle-smoke-test', 'doctor', 'import', '/dev/null' );
 		wpEval( `file_put_contents( '/tmp/ard-e2e-ab.json', ${ JSON.stringify( JSON.stringify( other ) ) } );` );
 		h.wpRun( 'axle-smoke-test', 'doctor', 'import', '/tmp/ard-e2e-ab.json', '--name=Other' );
-		const list = await rest( 'GET', `${ base }/list-imported-reports/run` );
+		const list = await rest( 'GET', `${ base }list-imported-reports/run` );
 		expect( list.body.reports ).toHaveLength( 1 );
-		const compared = await rest( 'GET', `${ base }/compare-reports/run?input[import_id]=${ list.body.reports[ 0 ].id }` );
+		const compared = await rest( 'GET', `${ base }compare-reports/run?input[import_id]=${ list.body.reports[ 0 ].id }` );
 		expect( compared.status ).toBe( 200 );
 		expect( compared.body.rows[ 0 ].key ).toBe( 'opcache_coverage' );
 		expect( compared.body.rows.every( ( row ) => 'same' !== row.state ) ).toBe( true );
-		const missing = await rest( 'GET', `${ base }/compare-reports/run?input[import_id]=nope` );
+		const missing = await rest( 'GET', `${ base }compare-reports/run?input[import_id]=nope` );
 		expect( missing.status ).toBe( 404 );
 		wpEval( `@unlink( '/tmp/ard-e2e-ab.json' );` );
 	} );

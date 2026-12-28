@@ -75,8 +75,8 @@ test.describe( 'Server checks: on, off and moving over', () => {
 		expect( h.wpRun( 'plugin', 'is-active', 'axle-runtime-doctor' ).status ).not.toBe( 0 );
 
 		await page.goto( `${ PAGE }&tab=server` );
-		await expect( page.locator( '.notice-warning' ) ).toContainText( 'Runtime Doctor is no longer active and its data is here' );
-		await expect( page.locator( '.notice-warning' ) ).toContainText( 'Left behind: "Confirm it" is off' );
+		await expect( page.locator( '.ard-moved.notice-warning' ) ).toContainText( 'Runtime Doctor is no longer active and its data is here' );
+		await expect( page.locator( '.ard-moved.notice-warning' ) ).toContainText( 'Left behind: "Confirm it" is off' );
 		await expect( page.locator( '.ard-conflict' ) ).toHaveCount( 0 );
 
 		const settings = JSON.parse( wp( 'option', 'get', 'axle_smoke_test_doctor_settings', '--format=json' ) );
@@ -85,10 +85,12 @@ test.describe( 'Server checks: on, off and moving over', () => {
 		expect( h.loaderInstalled() ).toBe( false );
 		// The old data stays.
 		expect( JSON.parse( wp( 'option', 'get', 'axle_runtime_doctor_settings', '--format=json' ) ).host ).toBe( 'kinsta' );
+		// The old plugin switched "Confirm it" off as it was deactivated, so the message could not rely on its option.
+		expect( JSON.parse( wp( 'option', 'get', 'axle_runtime_doctor_settings', '--format=json' ) ).confirm ).toBe( false );
 		expect( wp( 'axle-smoke-test', 'doctor', 'migrate' ) ).toContain( 'Nothing to copy' );
 
 		// One message: it does not come back.
 		await page.reload();
-		await expect( page.locator( '.notice-warning' ) ).toHaveCount( 0 );
+		await expect( page.locator( '.ard-moved.notice-warning' ) ).toHaveCount( 0 );
 	} );
 } );

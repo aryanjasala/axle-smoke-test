@@ -46,6 +46,21 @@ final class Sampler implements Service {
 			wp_cache_add_global_groups( array( self::GROUP ) );
 		}
 		add_action( 'shutdown', array( $this, 'maybe_sample' ), 1 );
+		add_action( 'admin_init', array( $this, 'keep_settings_loaded' ) );
+	}
+
+	/**
+	 * Creates the settings option once, loaded with every request.
+	 *
+	 * Without it, and without a persistent object cache, each front-end page
+	 * view would ask the database whether the option is there. The settings
+	 * merge with the defaults, so an empty array changes nothing.
+	 */
+	public function keep_settings_loaded(): void {
+		if ( is_multisite() || null !== get_option( Settings::OPTION, null ) ) {
+			return;
+		}
+		add_option( Settings::OPTION, array(), '', true );
 	}
 
 	/**
@@ -71,8 +86,11 @@ final class Sampler implements Service {
 			return;
 		}
 
+		if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( defined( 'WP_CLI' ) && WP_CLI ) || Probe::capturing() || Probe::timed() || PageCache\Tracer::active() ) {
+			return;
+		}
 		$rate = $this->settings->sample_rate();
-		if ( $rate < 1 || is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( defined( 'WP_CLI' ) && WP_CLI ) || Probe::capturing() || Probe::timed() || PageCache\Tracer::active() ) {
+		if ( $rate < 1 ) {
 			return;
 		}
 		if ( 1 !== $rate && 1 !== wp_rand( 1, $rate ) ) {

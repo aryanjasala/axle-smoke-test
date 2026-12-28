@@ -43,7 +43,7 @@ final class Import {
 		$copied = array();
 
 		$old = Store::get( self::OLD . 'settings', null );
-		if ( is_array( $old ) && ( $overwrite || null === Store::get( Settings::OPTION, null ) ) ) {
+		if ( is_array( $old ) && ( $overwrite || ! Store::get( Settings::OPTION, array() ) ) ) {
 			$old['confirm'] = false;
 			( new Settings() )->save( $old );
 			$copied[] = 'settings';
@@ -79,7 +79,7 @@ final class Import {
 	/**
 	 * What the copy could not take over, for the message after it.
 	 *
-	 * - confirm: "Confirm it" was on in the old plugin and comes in off.
+	 * - confirm: "Confirm it" was on in the old plugin, also when its deactivation switched it off first, and comes in off.
 	 * - queued: the old plugin had a page timing run queued. It is lost, the daily run times the pages anyway.
 	 * - people: more people than one batch had hidden something on the old screen.
 	 *
@@ -88,8 +88,8 @@ final class Import {
 	public static function left_behind(): array {
 		$left = array();
 
-		$old = Store::get( self::OLD . 'settings', null );
-		if ( is_array( $old ) && ! empty( $old['confirm'] ) ) {
+		// The old plugin switches it off as it is deactivated, so the module noted it just before.
+		if ( self::old_confirm_on() || Module::confirm_was_on() ) {
 			$left[] = 'confirm';
 		}
 
@@ -125,6 +125,17 @@ final class Import {
 		}
 
 		return $left;
+	}
+
+	/**
+	 * Whether "Confirm it" is on in the old plugin's settings right now.
+	 *
+	 * @return bool
+	 */
+	public static function old_confirm_on(): bool {
+		$old = Store::get( self::OLD . 'settings', null );
+
+		return is_array( $old ) && ! empty( $old['confirm'] );
 	}
 
 	/**

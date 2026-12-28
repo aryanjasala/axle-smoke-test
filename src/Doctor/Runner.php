@@ -140,7 +140,7 @@ final class Runner {
 		$save     = isset( $args['save'] ) ? (bool) $args['save'] && $full : $full;
 		$source   = (string) ( $args['source'] ?? 'screen' );
 		$sapi     = 'cli' === ( $args['sapi'] ?? self::sapi() ) ? 'cli' : 'web';
-		$facts    = new Facts( $this->settings, $this->hosts, $this->sampler, $this->autoload, $this->releases, $sapi );
+		$facts    = new Facts( $this->settings, $this->hosts, $this->sampler, $this->autoload, $this->releases, $sapi, 'ability' !== $source );
 		$context  = new Context( array(), $facts, $this->settings->thresholds() );
 		$checks   = $this->registry->pick( $ids, $group, $per_site );
 

@@ -63,6 +63,13 @@ final class Facts {
 	private string $sapi;
 
 	/**
+	 * Whether the page cache test is stored.
+	 *
+	 * @var bool
+	 */
+	private bool $keep;
+
+	/**
 	 * Sets up the reader.
 	 *
 	 * @param Settings    $settings Settings.
@@ -71,14 +78,16 @@ final class Facts {
 	 * @param Autoload    $autoload Autoloaded options.
 	 * @param PhpReleases $releases PHP release data.
 	 * @param string      $sapi     web or cli.
+	 * @param bool        $keep     Whether the page cache test is stored. An ability only returns it.
 	 */
-	public function __construct( Settings $settings, Hosts $hosts, Sampler $sampler, Autoload $autoload, PhpReleases $releases, string $sapi ) {
+	public function __construct( Settings $settings, Hosts $hosts, Sampler $sampler, Autoload $autoload, PhpReleases $releases, string $sapi, bool $keep = true ) {
 		$this->settings = $settings;
 		$this->hosts    = $hosts;
 		$this->sampler  = $sampler;
 		$this->autoload = $autoload;
 		$this->releases = $releases;
 		$this->sapi     = $sapi;
+		$this->keep     = $keep;
 	}
 
 	/**
@@ -780,7 +789,7 @@ final class Facts {
 	 * @return array|null time and pages. Null when the test is off.
 	 */
 	private function fact_page_cache(): ?array {
-		return PageCache\Scanner::scan();
+		return PageCache\Scanner::scan( $this->keep );
 	}
 
 	/**

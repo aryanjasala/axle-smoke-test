@@ -25,7 +25,9 @@ final class ModuleTest extends DoctorTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->cleared = array();
-		( new \ReflectionProperty( Plugin::class, 'instance' ) )->setValue( null, null );
+		$instance = new \ReflectionProperty( Plugin::class, 'instance' );
+		$instance->setAccessible( true );
+		$instance->setValue( null, null );
 		Functions\when( 'is_multisite' )->justReturn( false );
 		Functions\when( 'get_users' )->justReturn( array() );
 		Functions\when( '_get_cron_array' )->justReturn( array() );
@@ -280,6 +282,45 @@ final class ModuleTest extends DoctorTestCase {
 		$this->assertTrue( Module::old_plugin_active() );
 		$this->assertNull( Plugin::instance() );
 		$this->assertArrayNotHasKey( Settings::OPTION, $this->options );
+		$this->assertArrayNotHasKey( Module::OPTION, $this->options );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_it_notes_confirm_it_before_the_old_plugin_switches_it_off(): void {
+		define( 'AryanX\Axle\RuntimeDoctor\VERSION', '1.2.2' );
+		Actions\expectAdded( 'deactivate_axle-runtime-doctor/axle-runtime-doctor.php' )->once()->with( array( Module::class, 'remember_confirm' ), 5 );
+
+		( new Module() )->register();
+	}
+
+	public function test_confirm_it_is_remembered_and_reported_after_the_old_plugin_switched_it_off(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+		$this->options['axle_runtime_doctor_settings'] = array(
+			'host'    => 'kinsta',
+			'confirm' => true,
+		);
+
+		// The deactivation: ours first, then the old plugin's own hook.
+		Module::remember_confirm();
+		$this->options['axle_runtime_doctor_settings']['confirm'] = false;
+		$this->assertTrue( Module::confirm_was_on() );
+
+		( new Module() )->register();
+
+		$this->assertSame( array( 'confirm' ), $this->options[ Module::OPTION ]['moved']['left'] );
+		$this->assertArrayNotHasKey( 'confirm', $this->options[ Module::OPTION ], 'The note is gone once the copy is done.' );
+		$this->assertFalse( $this->options[ Settings::OPTION ]['confirm'] );
+	}
+
+	public function test_nothing_is_remembered_when_confirm_it_was_off(): void {
+		$this->options['axle_runtime_doctor_settings'] = array( 'confirm' => false );
+
+		Module::remember_confirm();
+
+		$this->assertFalse( Module::confirm_was_on() );
 		$this->assertArrayNotHasKey( Module::OPTION, $this->options );
 	}
 }
